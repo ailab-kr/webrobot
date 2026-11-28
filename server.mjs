@@ -15,6 +15,9 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".mjs": "text/javascript", 
   ".wasm": "application/wasm", ".py": "text/plain; charset=utf-8", ".css": "text/css", ".json": "application/json",
   ".svg": "image/svg+xml", ".erofs": "application/octet-stream" };
 
+// the editor's packages (CodeMirror 6), served as they are: the page's import map points at them
+export const VENDOR = ["codemirror", "@codemirror", "@lezer", "@marijn", "crelt", "style-mod", "w3c-keyname"];
+
 const distros = {};
 async function distroPath(name) { return (distros[name] ??= await fetchDistro(name)); }
 
@@ -27,6 +30,7 @@ createServer(async (req, res) => {
     const p = decodeURIComponent(url.pathname);
     if (p === "/") file = join(ROOT, "web/index.html");
     else if (p.startsWith("/unkernel/")) file = join(ROOT, "node_modules/unkernel/dist", normalize(p.slice(10)));
+    else if (p.startsWith("/vendor/") && VENDOR.some((v) => p.startsWith(`/vendor/${v}/`))) file = join(ROOT, "node_modules", normalize(p.slice(8)));
     else if (p.startsWith("/three/build/")) file = join(ROOT, "node_modules/three/build", normalize(p.slice(13)));
     else if (p.startsWith("/three/addons/")) file = join(ROOT, "node_modules/three/examples/jsm", normalize(p.slice(14)));
     else if (p === "/distros/webrobot.erofs") file = join(ROOT, "dist/webrobot.erofs");   // npm run build:image

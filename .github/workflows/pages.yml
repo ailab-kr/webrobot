@@ -41,6 +41,12 @@ jobs:
           cp node_modules/three/examples/jsm/controls/OrbitControls.js site/three/addons/controls/
           cp node_modules/three/examples/jsm/geometries/RoundedBoxGeometry.js site/three/addons/geometries/
           cp node_modules/three/examples/jsm/environments/RoomEnvironment.js site/three/addons/environments/
+          # the editor: CodeMirror 6 packages, as server.mjs serves them under /vendor (the import map in index.html)
+          mkdir -p site/vendor
+          for p in codemirror @codemirror @lezer @marijn crelt style-mod w3c-keyname; do
+            mkdir -p "site/vendor/$(dirname "$p")" && cp -r "node_modules/$p" "site/vendor/$p"
+          done
+          find site/vendor -name '*.d.ts' -o -name '*.d.cts' -o -name '*.cjs' -o -name '*.map' | xargs rm -f
           gh release download "$IMAGE_TAG" -p webrobot.erofs -p webrobot.erofs.json -D site/distros
           want=$(node -p 'require("./site/distros/webrobot.erofs.json").sha256')
           echo "$want  site/distros/webrobot.erofs" | sha256sum -c

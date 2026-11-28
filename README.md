@@ -92,9 +92,22 @@ needs an `https://` address or `localhost`.
 
 In Chrome or Edge:
 1. Pick **simulator**, **real SO-101 (Web Serial)**, or **another USB serial device** and its speed.
-2. Press **▶ Linux 부팅 + 로봇 연결** and wait about 5 seconds.
-3. Pick a lesson, read the code, press **▶ 실행**. Change the code and run it again.
-4. Or type any Linux command, for example `ls /work/lessons`.
+2. Open a lesson in the explorer and press **▶ 실행** (F5). The first press starts Linux and connects the robot
+   (a few seconds), then runs the file.
+3. Watch the 3D view, change the code, run it again. Make your own files under **내 파일**.
+4. Or type any Linux command in the terminal; it runs in `~/ws`, where your files are.
+
+### The page, as an editor
+
+- **Layout:** the 3D arm on the left, an editor on the right, the terminal below it. Drag the bars between them
+  (or focus one and use the arrow keys; a double click resets). Sizes are remembered.
+- **Editor:** CodeMirror 6 with Python highlighting, line numbers, auto-indent, bracket matching, search
+  (Ctrl+F), completion, folding, and undo history per file. Tabs for open files.
+- **Files:** lessons (edits are kept, marked with a dot, and **↺** restores the original) and **내 파일** (new,
+  rename, delete, upload from the PC, download). Everything is saved in the browser and copied into the guest's
+  `~/ws` before each run, so files can import each other and `so101`.
+- **Running:** F5 or Ctrl+Enter runs, Shift+F5 stops. An error's traceback links to the line, and the editor
+  marks it. The status bar shows the last run's result and time; finished lessons get a ✓.
 
 Page options: `?net` gives the guest the network (for `pip install`), `?wisp=wss://…` picks the Wisp proxy,
 `?debian` boots plain Debian.
@@ -129,6 +142,8 @@ GitHub release named in that workflow, and the workflow checks its SHA-256.
 - **`src/bus-client.mjs`:** a Feetech client in JavaScript, for direct control without Linux and for the tests.
 - **`guest/`:** the programs that run inside Linux. `so101_check.py` finds the servos, moves them and measures
   the loop rate. `wave.py` runs a read-and-write control loop.
+- **`web/editor.mjs`, `web/workspace.mjs`:** the editor (CodeMirror 6, served from this site through the page's
+  import map, no bundler) and the student's files (localStorage, synced to `~/ws` in the guest).
 - **`web/arm3d.mjs`:** the 3D view (three.js, served from this site, not a CDN). It renders only when something
   changes, so the emulated Linux keeps the CPU. **`web/lessons.mjs`:** the lesson list and texts.
 - **`tools/build-image.mjs`:** builds the prebuilt image. It boots unkernel's Debian under Node, installs
@@ -159,5 +174,5 @@ GitHub release named in that workflow, and the workflow checks its SHA-256.
 ## Licence
 
 MIT for this project's code. unkernel is GPL-2.0 (kernel) and MIT (SDK); Debian, Python, pyserial, the Feetech
-SDK, LeRobot, three.js (MIT) and the other packages in the prebuilt image keep their own licences. The 3D arm is
+SDK, LeRobot, three.js (MIT), CodeMirror (MIT) and the other packages in the prebuilt image keep their own licences. The 3D arm is
 drawn from simple shapes in the SO-101's proportions, not from its CAD files.
