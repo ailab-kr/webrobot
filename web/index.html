@@ -35,10 +35,15 @@
   <select id="source" title="로봇 연결 방식">
     <option value="sim">시뮬레이터 SO-101 (로봇 없음)</option>
     <option value="serial">실제 SO-101 (Web Serial, USB)</option>
+    <option value="device">기타 USB 시리얼 장치 (아두이노·ESP32·드론 FC 등)</option>
+  </select>
+  <select id="baud" title="통신 속도 (기타 장치)" hidden>
+    <option>9600</option><option>57600</option><option selected>115200</option><option>230400</option><option>460800</option><option>921600</option><option>1000000</option>
   </select>
   <button id="boot" class="primary">1. Linux 부팅 + 로봇 연결</button>
   <button id="check" disabled>2. so101_check.py</button>
   <button id="wave" disabled>3. wave.py (제어 루프)</button>
+  <button id="lerobot" disabled title="LeRobot SerialMotorsBus로 6개 모터 읽기 (움직이지 않음)">4. LeRobot 읽기</button>
   <span id="state" class="badge">대기</span>
 </header>
 <main>
@@ -54,6 +59,6 @@
     <form id="cmd"><input id="line" placeholder="리눅스 명령 (예: ls -l /dev/ttyACM0; python3 /work/so101_check.py)" autocomplete="off" disabled><button disabled>실행</button></form>
   </section>
 </main>
-<script type="module" src="/web/app.mjs"></script>
+<script type="module" src="web/app.mjs"></script>
 </body>
 </html>
