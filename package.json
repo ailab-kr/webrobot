@@ -1,0 +1,23 @@
+{
+  "name": "h3-webrobot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Control a LeRobot SO-101 arm from Linux running inside a browser tab (unkernel) over Web Serial",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test/sim.test.mjs",
+    "test:bridge": "node test/bridge.e2e.mjs",
+    "test:web": "node test/web.e2e.mjs"
+  },
+  "dependencies": {
+    "unkernel": "0.2.0-261127-3b71fa5"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.1"
+  }
+}
