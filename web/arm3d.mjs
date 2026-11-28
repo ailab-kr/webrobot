@@ -125,7 +125,7 @@ export function createArm3D(container) {
     cube.position.copy(robot(...CUBE_AT, CUBE / 2)); cube.rotation.set(0, 0, 0);
     Object.assign(cubeState, { held: false, falling: 0, onTarget: false });
     padMat.color.set(0x1f6feb); padMat.emissive.set(0x0b2a5c);
-    clearTrail();
+    dirty = true;
   }
 
   // ---- the arm ----
@@ -173,16 +173,20 @@ export function createArm3D(container) {
   const trail = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.95 }));
   trail.frustumCulled = false;
   scene.add(trail);
-  let trailN = 0;
+  let trailN = 0, trailMode = "fade", hue0 = 0;
   const lastTip = new THREE.Vector3(Infinity, 0, 0);
   const cOld = new THREE.Color(0x2f6fd0), cNew = new THREE.Color(0xa5f3ff), cTmp = new THREE.Color();
   function addTrail(p) {
+    if (trailMode === "off") { lastTip.set(Infinity, 0, 0); return; }
     if (p.distanceTo(lastTip) < 0.15) return;
     lastTip.copy(p);
-    if (trailN === MAX_TRAIL) { trailPos.copyWithin(0, 3); trailN--; }
+    if (trailN === MAX_TRAIL) { trailPos.copyWithin(0, 3); trailCol.copyWithin(0, 3); trailN--; hue0++; }
     trailPos.set([p.x, p.y, p.z], trailN * 3);
     trailN++;
-    for (let k = 0; k < trailN; k++) {
+    if (trailMode === "rainbow") {          // each point keeps its own colour: the hue walks along the path
+      cTmp.setHSL(((hue0 + trailN) * 0.006) % 1, 0.95, 0.6);
+      trailCol.set([cTmp.r, cTmp.g, cTmp.b], (trailN - 1) * 3);
+    } else for (let k = 0; k < trailN; k++) {
       cTmp.copy(cOld).lerp(cNew, Math.pow(k / Math.max(1, trailN - 1), 2.2));
       trailCol.set([cTmp.r, cTmp.g, cTmp.b], k * 3);
     }
@@ -190,7 +194,7 @@ export function createArm3D(container) {
     trailGeo.attributes.color.needsUpdate = true;
     trailGeo.setDrawRange(0, trailN);
   }
-  function clearTrail() { trailN = 0; lastTip.set(Infinity, 0, 0); trailGeo.setDrawRange(0, 0); dirty = true; }
+  function clearTrail() { trailN = 0; hue0 = 0; lastTip.set(Infinity, 0, 0); trailGeo.setDrawRange(0, 0); dirty = true; }
 
   // ---- pose: target (from the bus) and shown (eased toward it) ----
   const target = [0, 0, 0, 0, 0, 0], shown = [0, 0, 0, 0, 0, 0];
@@ -274,6 +278,8 @@ export function createArm3D(container) {
     /** The six joint angles in degrees (shoulder_pan .. gripper). */
     setJoints(deg) { for (let i = 0; i < 6; i++) target[i] = deg[i]; },
     clearTrail, resetScene, resetCamera,
+    /** "fade" (blue, older points darker), "rainbow" (each new point its own hue), or "off" (no new points). */
+    setTrailMode(mode) { trailMode = ["rainbow", "off"].includes(mode) ? mode : "fade"; },
     /** The gripper tip in robot coordinates (cm), and the cube: for the page and the tests. */
     get state() {
       return {

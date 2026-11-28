@@ -199,6 +199,12 @@ class Arm:
         return False
 
 
+def view(command):
+    """Tell the WebRobot page's 3D view something: "clear" (the trail), "reset" (the cube),
+    "trail rainbow", "trail fade" or "trail off". Elsewhere it is only a printed line."""
+    print(f"@@view {command}", flush=True)
+
+
 def bar(deg, width=21, span=90):
     """A text gauge for -span..+span degrees: the needle is |."""
     k = int(round((max(-span, min(span, deg)) + span) / (2 * span) * (width - 1)))

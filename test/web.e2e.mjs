@@ -40,7 +40,7 @@ try {
   // before booting: welcome, explorer, editor with Python highlighting
   await page.waitForSelector(".cm-editor .cm-line");
   const files = await page.$$eval("#files .file[data-path]", (els) => els.map((e) => e.dataset.path));
-  expect(files.filter((p) => p.startsWith("lessons/")).length === 9 && files.includes("my/hello.py"), `explorer: 8 lessons + so101.py + my/hello.py (${files.length} files)`);
+  expect(files.filter((p) => p.startsWith("lessons/")).length === 10 && files.includes("my/hello.py"), `explorer: 9 lessons + so101.py + my/hello.py (${files.length} files)`);
   const colors = await page.$$eval(".cm-content span", (s) => new Set(s.map((e) => getComputedStyle(e).color)).size);
   expect(colors >= 4, `the editor highlights Python (${colors} token colours)`);
   expect(await page.isVisible("#welcome"), "a welcome card explains the steps before starting");
@@ -113,6 +113,18 @@ try {
   const cube = await page.evaluate(() => window.webrobotView.state.cube);
   log(`cube at x ${cube.x.toFixed(1)} y ${cube.y.toFixed(1)} z ${cube.z.toFixed(1)} cm, on target ${cube.onTarget}`);
   expect(/완료/.test(await term()) && cube.onTarget, "lesson 6: the cube is carried to the target pad");
+
+  // lesson 9: the show. @@view lines steer the 3D view (rainbow trail, cube reset) and stay out of the terminal
+  await open("lessons/09_robot_show.py"); await page.click("#runFile");
+  await page.waitForFunction(() => /ACT 3/.test(document.getElementById("term").textContent), null, { timeout: 120_000 });
+  await idle();
+  await page.screenshot({ path: "work/web-e2e-show.png" });
+  t = await term();
+  const show = await page.evaluate(() => window.webrobotView.state);
+  log(`show: ${t.match(/공연 시간.*\n.*보낸 명령.*/)?.[0].replace(/\s+/g, " ")} · trail ${show.trail} · cube on target ${show.cube.onTarget}`);
+  expect(/T H E {4}E N D/.test(t) && !/@@view/.test(t) && show.cube.onTarget, "lesson 9: the show runs to the end, the cube lands on the pad, no @@view lines shown");
+  expect(show.trail > 100, `lesson 9: the rainbow spiral and flower stay in the 3D view to the end (${show.trail} points)`);
+  expect(/✓ 09_robot_show\.py · 성공/.test(await page.textContent("#sbRun")), "status bar: the show succeeded");
 
   // ■ during lesson 4 (Shift+F5): Python gets SIGINT, `with Arm()` parks the arm and releases torque
   await open(`lessons/${L(4)}`); await page.click("#runFile");

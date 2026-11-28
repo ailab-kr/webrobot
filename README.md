@@ -51,6 +51,7 @@ shows the arm, the gripper tip's path, and a cube to pick up.
 | 6 | Pick and place | breaking a task into motions; the cube must end on the target pad |
 | 7 | Teach and replay | demonstrations as data: how LeRobot collects datasets for imitation learning |
 | 8 | LeRobot | the same arm through LeRobot's `SerialMotorsBus` |
+| 9 | The robot show | all of it in five acts: keyframes, a dance from sine waves, a rainbow spiral and flower drawn with IK, a cube trick, a bow. `view()` steers the 3D view from Python |
 
 The lessons share [`so101.py`](guest/lessons/so101.py): degrees instead of servo steps, smooth moves, and `ik()`
 / `fk()` with the same geometry the 3D view is drawn with. With the simulator and torque off, the joint sliders
