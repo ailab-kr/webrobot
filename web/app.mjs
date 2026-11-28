@@ -184,7 +184,29 @@ async function run(cmd, { user, label, onLine } = {}) {
   return p.exited ?? p.ended;
 }
 
-$("source").onchange = () => { $("baud").hidden = $("source").value !== "device"; };
+// One program at a time: /dev/ttyACM0 is one serial line, and two programs on it read each other's replies
+// (a double click once ran so101_check.py twice and one of them got a cut reply). While one runs, the buttons and
+// the command line are off; they come back when it ends.
+let actions = [], busy = false;
+async function runExclusive(cmd, opts) {
+  if (busy) return;
+  busy = true;
+  const ids = actions.filter((id) => !$(id).disabled);
+  for (const id of ids) $(id).disabled = true;
+  $("cmd").querySelector("button").disabled = true;
+  state("실행 중", "warn");
+  try { return await run(cmd, opts); }
+  catch (e) { print(`\n${e.stack || e}\n`, "#f85149"); }
+  finally {
+    for (const id of ids) $(id).disabled = false;
+    $("cmd").querySelector("button").disabled = false;
+    state("준비 완료", "ok");
+    busy = false;
+    if (!$("line").disabled) $("line").focus();
+  }
+}
+
+$("source").onchange =() => { $("baud").hidden = $("source").value !== "device"; };
 
 // "serial": an SO-101 (Feetech bus at 1 Mbps). "device": any USB serial device (Arduino, ESP32, a drone's flight
 // controller...) at the chosen speed: the bridge only carries bytes, so it is /dev/ttyACM0 in Linux all the same.
@@ -263,7 +285,8 @@ $("boot").onclick = async () => {
     state("준비 완료", "ok");
     // the SO-101 programs only make sense on a Feetech bus; any device gets the terminal and /dev/ttyACM0
     // LeRobot is in the prebuilt image only
-    for (const id of source === "device" ? ["line"] : ["check", "wave", ...(prebuilt ? ["lerobot"] : []), "line"]) $(id).disabled = false;
+    actions = source === "device" ? ["line"] : ["check", "wave", ...(prebuilt ? ["lerobot"] : []), "line"];
+    for (const id of actions) $(id).disabled = false;
     if (source === "device") say("기타 장치: /dev/ttyACM0 를 Python(pyserial)이나 리눅스 명령으로 쓰세요. 예: python3 -c \"import serial; s=serial.Serial('/dev/ttyACM0'); print(s.readline())\"");
     $("cmd").querySelector("button").disabled = false;
     say("준비 완료. 위 버튼이나 아래 입력창으로 리눅스 명령을 실행하세요.");
@@ -277,15 +300,15 @@ $("boot").onclick = async () => {
 
 // The check moves the servos only on the simulator. On a real arm it pings and reads: nothing moves and torque is
 // not touched, so it needs no confirmation.
-$("check").onclick = () => run(`python3 /work/so101_check.py /dev/ttyACM0 ${$("source").value === "serial" ? 0 : 300}`);
+$("check").onclick = () => runExclusive(`python3 /work/so101_check.py /dev/ttyACM0 ${$("source").value === "serial" ? 0 : 300}`);
 $("wave").onclick = () => {
   // a real arm: small moves around the pose it is in now (wave.py), after the user confirms the space is clear
   if ($("source").value === "serial") {
     if (!confirm("실제 로봇팔이 지금 자세에서 6초 동안 각 관절을 최대 약 ±13° 움직인 뒤, 처음 자세로 돌아가 힘을 풉니다. 팔 주변을 비웠나요?")) return;
-    return run("python3 /work/wave.py 6 /dev/ttyACM0 150");
+    return runExclusive("python3 /work/wave.py 6 /dev/ttyACM0 150");
   }
-  return run("python3 /work/wave.py 6 /dev/ttyACM0");
+  return runExclusive("python3 /work/wave.py 6 /dev/ttyACM0");
 };
 // LeRobot's own motor bus (SerialMotorsBus, the class its SO-101 follower uses): read-only, safe on a real arm
-$("lerobot").onclick = () => run("python3 /work/lerobot_bus.py /dev/ttyACM0 20");
-$("cmd").onsubmit =(e) => { e.preventDefault(); const c = $("line").value.trim(); if (c) { $("line").value = ""; run(c); } };
+$("lerobot").onclick = () => runExclusive("python3 /work/lerobot_bus.py /dev/ttyACM0 20");
+$("cmd").onsubmit = (e) => { e.preventDefault(); const c = $("line").value.trim(); if (c) { $("line").value = ""; runExclusive(c); } };
