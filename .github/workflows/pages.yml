@@ -35,6 +35,12 @@ jobs:
           cp web/index.html site/index.html
           cp -r web src guest site/
           cp -r node_modules/unkernel/dist site/unkernel
+          # three.js: the two build files and the addons web/arm3d.mjs imports (they import only "three")
+          mkdir -p site/three/build site/three/addons/controls site/three/addons/geometries site/three/addons/environments
+          cp node_modules/three/build/three.module.js node_modules/three/build/three.core.js site/three/build/
+          cp node_modules/three/examples/jsm/controls/OrbitControls.js site/three/addons/controls/
+          cp node_modules/three/examples/jsm/geometries/RoundedBoxGeometry.js site/three/addons/geometries/
+          cp node_modules/three/examples/jsm/environments/RoomEnvironment.js site/three/addons/environments/
           gh release download "$IMAGE_TAG" -p webrobot.erofs -p webrobot.erofs.json -D site/distros
           want=$(node -p 'require("./site/distros/webrobot.erofs.json").sha256')
           echo "$want  site/distros/webrobot.erofs" | sha256sum -c

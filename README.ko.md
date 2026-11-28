@@ -25,6 +25,23 @@ SO-101 ─USB─▶ Chrome(Web Serial) ─▶ 브리지(JS) ─▶ vsock ─▶ 
 
 로봇팔 전용도 아닙니다. 아두이노, ESP32, 드론 비행 컨트롤러 같은 USB 시리얼 장치도 페이지에서 고를 수 있습니다. 고른 통신 속도로 리눅스의 `/dev/ttyACM0`가 되어, Python과 리눅스 도구로 바로 다룰 수 있습니다.
 
+## 단계별 실습
+
+페이지가 단계별로 가르칩니다. 레슨마다 [`guest/lessons/`](guest/lessons)의 짧은 Python 프로그램이 편집기에 열리고, 고쳐서 다시 실행할 수 있으며, 탭 안의 리눅스에서 로봇팔을 상대로 돌아갑니다. 3D 화면(three.js)은 팔, 그리퍼 끝점의 궤적, 집어 옮길 상자를 보여 줍니다.
+
+| # | 레슨 | 배우는 것 |
+|---|---|---|
+| 1 | 모터에게 말 걸기 | 시리얼 패킷, 체크섬, 16진수, 리틀 엔디언 (pyserial만 사용) |
+| 2 | 관절 각도 읽기 | 센서, 스텝↔각도 변환, 샘플링 속도 (읽는 동안 팔이나 슬라이더를 움직임) |
+| 3 | 관절 움직이기 | 토크, 목표 위치, 보간, 부드러운 가감속과 직선 프로필 비교 |
+| 4 | 인사하는 로봇 | 키프레임 애니메이션 |
+| 5 | 공중에 그림 그리기 | 좌표계, 역기구학·순기구학 (하트, 별, 원) |
+| 6 | 물건 집어 옮기기 | 작업 분해. 상자가 목표 위치에 놓여야 성공 |
+| 7 | 가르치고 따라 하기 | 시범 데이터: LeRobot이 모방 학습용 데이터셋을 모으는 방식 |
+| 8 | LeRobot으로 연결 | 같은 팔을 LeRobot의 `SerialMotorsBus`로 |
+
+레슨들은 [`so101.py`](guest/lessons/so101.py)를 함께 씁니다. 서보 스텝 대신 각도, 부드러운 이동, 3D 화면과 같은 치수로 계산하는 `ik()`/`fk()`가 들어 있습니다. 시뮬레이터에서 토크가 꺼져 있으면 관절 슬라이더로 실제 팔을 손으로 움직이듯 옮길 수 있습니다. **■ 정지**는 레슨을 중단하고, 그래도 팔은 처음 자세로 돌아간 뒤 힘을 풉니다. 실제 팔에서는 움직이는 레슨이 먼저 확인을 받고, 각 관절을 시작 자세에서 ±25° 안에서 절반 속도로만 움직입니다. 시뮬레이터의 각도가 실제 팔의 캘리브레이션과 다르기 때문입니다.
+
 ## 지금 되는 것 (2026-11-28)
 
 | 단계 | 확인 방법 | 결과 |
@@ -36,6 +53,8 @@ SO-101 ─USB─▶ Chrome(Web Serial) ─▶ 브리지(JS) ─▶ vsock ─▶ 
 | 전용 이미지: Python, pyserial, socat, Feetech SDK, LeRobot 0.7 모터 계층을 미리 설치 | `npm run test:image` | **네트워크 없이** 부팅. 첫 접속도 약 5초 만에 준비됨(이전 약 2분) |
 | LeRobot 자체의 `SerialMotorsBus`(SO-101 follower가 쓰는 클래스)를 브리지로 실행 | `npm run test:image`, 4번 버튼 | 모터 6개 확인, 동기 읽기 20/20, 약 300Hz |
 | 정적 호스팅처럼 제공(GitHub Pages처럼 COOP/COEP 헤더 없음) | `NO_COI=1 npm run test:web` | 위 항목 모두 통과 |
+| 레슨 8개를 시뮬레이터로 실행, `ik()`와 `fk()` 일치 | `npm run test:lessons` | 모두 끝까지 실행. IK/FK 최대 오차 1e-14cm |
+| 페이지의 3D 화면과 레슨(헤드리스 Chromium) | `npm run test:web` | 고친 코드가 실행됨, 두 번 눌러도 한 번만 실행, 슬라이더로 팔 이동, 하트 그리기, 상자가 목표에 놓임, ■ 정지 시 팔이 돌아가고 토크 해제 |
 
 브리지를 거친 왕복 시간은 핑이 중앙값 1.5ms·p99 3.2ms, 6개 서보 동기 읽기가 2.4ms·4.3ms입니다. 루프 속도를 막는 것은 브리지가 아니라, unkernel이 aarch64 CPU를 에뮬레이션하며 돌리는 Python입니다.
 
@@ -53,9 +72,9 @@ npm start                      # http://localhost:8090/
 
 크롬이나 엣지에서:
 1. **시뮬레이터**, **실제 SO-101(Web Serial)**, **기타 USB 시리얼 장치**(통신 속도 선택) 중 하나를 고릅니다.
-2. **1**번을 누르고 5초쯤 기다립니다.
-3. **2**번(`so101_check.py`), **3**번(`wave.py`), **4**번(LeRobot 모터 버스로 읽기만)을 누릅니다.
-4. 입력창에 리눅스 명령을 직접 넣을 수도 있습니다. 예: `ls -l /dev/ttyACM0`
+2. **▶ Linux 부팅 + 로봇 연결**을 누르고 5초쯤 기다립니다.
+3. 레슨을 고르고 코드를 읽은 뒤 **▶ 실행**을 누릅니다. 코드를 고쳐 다시 실행해 보세요.
+4. 입력창에 리눅스 명령을 직접 넣을 수도 있습니다. 예: `ls /work/lessons`
 
 페이지 옵션: `?net`은 리눅스에 네트워크를 줍니다(`pip install`용). `?wisp=wss://…`는 Wisp 프록시를 고르고, `?debian`은 기본 Debian으로 부팅합니다.
 
@@ -84,6 +103,7 @@ GitHub Pages는 `.github/workflows/pages.yml`이 배포합니다. 이미지는 g
   - 프로그램을 고치지 않고, `.pth` 훅으로 Feetech SDK의 응답 대기 한도를 16ms에서 100ms로 늘립니다(`FEETECH_LATENCY_MS`). SDK 자체의 Python 처리가 에뮬레이션 때문에 수십 ms 걸려서, 그대로 두면 이미 도착한 응답까지 시간 초과로 처리하기 때문입니다.
 - **`src/bus-client.mjs`:** JavaScript Feetech 클라이언트. 리눅스 없이 직접 제어할 때와 시험에 씁니다.
 - **`guest/`:** 리눅스 안에서 도는 프로그램입니다. `so101_check.py`는 서보를 찾아 움직이고 루프 속도를 잽니다. `wave.py`는 읽기와 쓰기를 반복하는 제어 루프입니다.
+- **`web/arm3d.mjs`:** 3D 화면(three.js, CDN이 아니라 이 사이트에서 제공). 무언가 바뀔 때만 그려서 에뮬레이션 중인 리눅스가 CPU를 쓰게 둡니다. **`web/lessons.mjs`:** 레슨 목록과 설명.
 - **`tools/build-image.mjs`:** 전용 이미지를 만듭니다. Node에서 unkernel의 Debian을 띄워 모두 설치한 뒤, 루트 파일 시스템을 꺼내 unkernel 이미지와 같은 erofs로 묶습니다.
 - **`server.mjs`:** 의존성 없는 개발 서버. 페이지를 교차 출처 격리 상태로 내고, 배포판 이미지의 Range 요청을 처리하고, unkernel SDK를 함께 제공합니다.
 
@@ -100,4 +120,4 @@ GitHub Pages는 `.github/workflows/pages.yml`이 배포합니다. 이미지는 g
 
 ## 라이선스
 
-이 프로젝트의 코드는 MIT입니다. unkernel은 GPL-2.0(커널)과 MIT(SDK)이고, Debian, Python, pyserial, Feetech SDK, LeRobot 등 전용 이미지에 든 패키지는 각자의 라이선스를 따릅니다.
+이 프로젝트의 코드는 MIT입니다. unkernel은 GPL-2.0(커널)과 MIT(SDK)이고, Debian, Python, pyserial, Feetech SDK, LeRobot, three.js(MIT) 등은 각자의 라이선스를 따릅니다. 3D 로봇팔은 SO-101의 비율에 맞춰 단순한 도형으로 그린 것이며, SO-101의 CAD 파일을 쓰지 않았습니다.

@@ -5,10 +5,12 @@ import { createKernel, wispBackend, DEFAULT_WISP_SERVERS } from "../unkernel/web
 import { SimSerialPort, SO101_JOINTS } from "../src/so101-sim.mjs";
 import { startSerialBridge, GUEST_SETUP } from "../src/bridge.mjs";
 import { FrameParser, INST, STS } from "../src/feetech.mjs";
+import { LESSONS } from "./lessons.mjs";
 
 // Paths relative to this module, so the page works from any directory (a dev server, GitHub Pages, a USB stick).
 const here = (p) => new URL(p, import.meta.url).href;
 const GUEST_FILES = ["so101_check.py", "wave.py", "lerobot_bus.py"];
+const LESSON_FILES = ["so101.py", ...LESSONS.map((l) => l.file)];   // mounted at /work/lessons
 // The prebuilt image has Python, pyserial, socat, the Feetech SDK and LeRobot's motor modules installed: no
 // network, no first-run install. Without it the page falls back to plain Debian and installs over the network.
 const IMAGE = here("../distros/webrobot.erofs"), FALLBACK = here("../distros/debian.erofs");
@@ -97,8 +99,10 @@ const progress = {
       $("ptitle").textContent = "준비 완료";
       $("ptotal").textContent = `모두 ${seconds}초`;
       $("pact").textContent = "";
-      $("phint").textContent = "2번·3번 버튼이나 아래 입력창으로 리눅스 명령을 실행하세요.";
+      $("phint").textContent = "위의 단계별 실습에서 ▶ 실행을 누르거나, 아래 입력창에 리눅스 명령을 넣으세요.";
       try { localStorage.setItem("webrobot.lastBoot", JSON.stringify({ seconds, installed })); } catch {}
+      // after a few seconds the box shrinks to its title line, to leave the room to the lesson and the terminal
+      setTimeout(() => $("progress").classList.add("compact"), 4000);
     } else {
       if (this.current) this.mark(this.current, "fail", "✕");
       $("ptitle").textContent = "멈췄습니다";
@@ -125,48 +129,62 @@ function tap(dir, bytes) {
   }
 }
 
-function drawArm() {
-  const deg = (id) => ((joints.get(id).pos - 2048) / 4096) * 360;
-  const rad = (d) => (d * Math.PI) / 180;
-  // side view: shoulder_lift, elbow_flex, wrist_flex chained; pan shown as a top-view dial
-  let x = 0, y = 0, a = -90;
-  const pts = [[x, y]];
-  for (const [id, len] of [[2, 110], [3, 100], [4, 55]]) {
-    a += deg(id);
-    x += len * Math.cos(rad(a)); y += len * Math.sin(rad(a));
-    pts.push([x, y]);
-  }
-  const grip = Math.max(4, 14 + deg(6) / 6);
-  const pan = deg(1), roll = deg(5);
-  $("arm").innerHTML = `
-    <line x1="-200" y1="0" x2="200" y2="0" stroke="#30363d"/>
-    <rect x="-28" y="0" width="56" height="18" rx="4" fill="#21262d"/>
-    <polyline points="${pts.map((p) => p.join(",")).join(" ")}" fill="none" stroke="#58a6ff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
-    ${pts.map(([px, py]) => `<circle cx="${px}" cy="${py}" r="7" fill="#e6edf3"/>`).join("")}
-    <g transform="translate(${x},${y}) rotate(${a})">
-      <line x1="0" y1="${-grip}" x2="26" y2="${-grip}" stroke="#d29922" stroke-width="6" stroke-linecap="round"/>
-      <line x1="0" y1="${grip}" x2="26" y2="${grip}" stroke="#d29922" stroke-width="6" stroke-linecap="round"/>
-    </g>
-    <g transform="translate(170,-190)">
-      <circle r="26" fill="none" stroke="#30363d"/><line x1="0" y1="0" x2="${22 * Math.cos(rad(pan - 90))}" y2="${22 * Math.sin(rad(pan - 90))}" stroke="#3fb950" stroke-width="4"/>
-      <text y="44" text-anchor="middle" fill="#8b949e" font-size="11">pan</text>
-    </g>
-    <g transform="translate(110,-190)">
-      <circle r="18" fill="none" stroke="#30363d"/><line x1="0" y1="0" x2="${15 * Math.cos(rad(roll))}" y2="${15 * Math.sin(rad(roll))}" stroke="#a371f7" stroke-width="4"/>
-      <text y="36" text-anchor="middle" fill="#8b949e" font-size="11">roll</text>
-    </g>`;
-  $("joints").innerHTML = [...joints].map(([id, j]) =>
-    `<tr><td>${id}</td><td>${j.name}</td><td class="v">${j.pos}</td><td class="v">${deg(id).toFixed(1)}°</td></tr>`).join("");
-  requestAnimationFrame(drawArm);
+// ---- the 3D view and the joint table -------------------------------------------------------------------------
+// With the simulator the pose comes straight from its servos (smooth, whatever the program reads); with a real arm
+// from the traffic tap above, i.e. the positions the guest's program read. The view is loaded on its own, so a
+// browser without WebGL still gets the rest of the page.
+const toDeg = (steps) => ((steps - 2048) / 4096) * 360;
+let view = null;
+import("./arm3d.mjs").then(({ createArm3D }) => { view = createArm3D($("view")); window.webrobotView = view; })
+  .catch((e) => { $("viewFail").style.display = "flex"; console.error("3D view:", e); });
+$("clearTrail").onclick = () => view?.clearTrail();
+$("resetScene").onclick = () => view?.resetScene();
+$("resetCam").onclick = () => view?.resetCamera();
+
+$("joints").innerHTML = [...joints].map(([id, j]) =>
+  `<tr><td>${id}</td><td>${j.name}</td><td class="s"><input type="range" min="0" max="4095" value="2048" data-id="${id}" disabled></td>` +
+  `<td class="v" data-steps="${id}">2048</td><td class="v" data-deg="${id}">0.0°</td></tr>`).join("");
+const sliders = [...document.querySelectorAll("#joints input")];
+const simServo = (id) => port?.servos?.get(id);
+// Hand-guiding the simulator: with torque off a slider moves the joint, as a hand moves a real arm's.
+for (const s of sliders) {
+  s.oninput = () => {
+    const sv = simServo(Number(s.dataset.id));
+    if (!sv || sv.mem[STS.Torque_Enable[0]]) return;
+    sv.pos = Number(s.value);
+    sv.put("Present_Position", sv.pos); sv.put("Goal_Position", sv.pos);
+  };
 }
-requestAnimationFrame(drawArm);
+function updateJoints() {
+  const deg = [];
+  for (const [id, j] of joints) {
+    const sv = simServo(id);
+    const steps = sv ? Math.round(sv.pos) : j.pos;
+    deg.push(toDeg(steps));
+    const s = sliders[id - 1];
+    if (sv) {
+      const locked = !!sv.mem[STS.Torque_Enable[0]];
+      if (s.disabled !== locked) s.disabled = locked;
+      if (document.activeElement !== s || locked) s.value = steps;
+    }
+    document.querySelector(`[data-steps="${id}"]`).textContent = steps;
+    document.querySelector(`[data-deg="${id}"]`).textContent = `${toDeg(steps).toFixed(1)}°`;
+  }
+  if (view) {
+    view.setJoints(deg);
+    const { tip, cube } = view.state;
+    $("tipInfo").textContent = `끝점 x ${tip.x.toFixed(1)}  y ${tip.y.toFixed(1)}  z ${tip.z.toFixed(1)} cm` +
+      (cube.held ? "  · 물체 잡음" : cube.onTarget ? "  · ✓ 목표 도착" : "");
+  }
+}
+setInterval(updateJoints, 33);
 
 // ---- running programs in the guest, streamed into the terminal ----------------------------------------------
-let vm = null, bridge = null, port = null;
+let vm = null, bridge = null, port = null, running = null;
 // onLine(line): called for every complete line of output; return false to keep that line out of the terminal.
 async function run(cmd, { user, label, onLine } = {}) {
   print(`$ ${label ?? cmd}\n`, "#8b949e");
-  const p = await vm.spawn("sh", ["-c", cmd], { pty: false, ...(user ? { user } : {}) });
+  const p = running = await vm.spawn("sh", ["-c", cmd], { pty: false, ...(user ? { user } : {}) });
   const pump = async (s, color) => {
     const r = s.getReader(), d = new TextDecoder();
     let rest = "";
@@ -194,10 +212,13 @@ async function runExclusive(cmd, opts) {
   const ids = actions.filter((id) => !$(id).disabled);
   for (const id of ids) $(id).disabled = true;
   $("cmd").querySelector("button").disabled = true;
+  $("stopLesson").disabled = false;
   state("실행 중", "warn");
   try { return await run(cmd, opts); }
   catch (e) { print(`\n${e.stack || e}\n`, "#f85149"); }
   finally {
+    running = null;
+    $("stopLesson").disabled = true;
     for (const id of ids) $(id).disabled = false;
     $("cmd").querySelector("button").disabled = false;
     state("준비 완료", "ok");
@@ -233,8 +254,9 @@ $("boot").onclick = async () => {
     say(`장치: ${{ serial: "SO-101 (Web Serial)", device: `USB 시리얼 장치 ${$("baud").value} bps`, sim: "시뮬레이터 SO-101" }[source]} (USB ${JSON.stringify(port.getInfo?.() ?? {})})`);
 
     state("Linux 부팅 중", "warn"); progress.start("boot");
-    const files = Object.fromEntries(await Promise.all(GUEST_FILES.map(async (f) =>
-      [f, await (await fetch(here(`../guest/${f}`))).text()])));
+    const fetchAll = async (dir, names) => Object.fromEntries(await Promise.all(names.map(async (f) =>
+      [f, await (await fetch(here(`../guest/${dir}${f}`))).text()])));
+    const files = { ...(await fetchAll("", GUEST_FILES)), lessons: await fetchAll("lessons/", LESSON_FILES) };
     const prebuilt = !params.has("debian") && (await fetch(IMAGE, { method: "HEAD" }).then((r) => r.ok, () => false));
     const useNet = !prebuilt || params.has("net");   // ?net: the guest gets the network (pip, apt) via a Wisp proxy
     progress.prebuilt(prebuilt);
@@ -285,11 +307,14 @@ $("boot").onclick = async () => {
     state("준비 완료", "ok");
     // the SO-101 programs only make sense on a Feetech bus; any device gets the terminal and /dev/ttyACM0
     // LeRobot is in the prebuilt image only
-    actions = source === "device" ? ["line"] : ["check", "wave", ...(prebuilt ? ["lerobot"] : []), "line"];
+    hasLeRobot = prebuilt;
+    actions = source === "device" ? ["line"] : ["runLesson", "line"];
     for (const id of actions) $(id).disabled = false;
+    showLesson(currentLesson);
+    $("source3d").textContent = { sim: "시뮬레이터", serial: "실제 SO-101", device: "기타 장치" }[source];
     if (source === "device") say("기타 장치: /dev/ttyACM0 를 Python(pyserial)이나 리눅스 명령으로 쓰세요. 예: python3 -c \"import serial; s=serial.Serial('/dev/ttyACM0'); print(s.readline())\"");
     $("cmd").querySelector("button").disabled = false;
-    say("준비 완료. 위 버튼이나 아래 입력창으로 리눅스 명령을 실행하세요.");
+    say(source === "device" ? "준비 완료." : "준비 완료. 단계별 실습에서 레슨을 고르고 ▶ 실행을 누르세요. 코드를 고쳐서 다시 실행해도 됩니다.");
     window.h3 = { vm, bridge, port };          // for the console and automated tests
   } catch (e) {
     if (!$("progress").hidden) progress.end(false);
@@ -298,17 +323,62 @@ $("boot").onclick = async () => {
   }
 };
 
-// The check moves the servos only on the simulator. On a real arm it pings and reads: nothing moves and torque is
-// not touched, so it needs no confirmation.
-$("check").onclick = () => runExclusive(`python3 /work/so101_check.py /dev/ttyACM0 ${$("source").value === "serial" ? 0 : 300}`);
-$("wave").onclick = () => {
-  // a real arm: small moves around the pose it is in now (wave.py), after the user confirms the space is clear
-  if ($("source").value === "serial") {
-    if (!confirm("실제 로봇팔이 지금 자세에서 6초 동안 각 관절을 최대 약 ±13° 움직인 뒤, 처음 자세로 돌아가 힘을 풉니다. 팔 주변을 비웠나요?")) return;
-    return runExclusive("python3 /work/wave.py 6 /dev/ttyACM0 150");
-  }
-  return runExclusive("python3 /work/wave.py 6 /dev/ttyACM0");
+// ---- lessons: pick one, read and edit its code, run it in the guest ------------------------------------------
+// The code in the editor is what runs: it is written to ~/lessons/<file> in the guest (the data disk) and run
+// with the helper so101.py from /work/lessons. Edits are kept in this browser (localStorage) until "원래 코드".
+const original = {};
+let currentLesson = Number(localStorage.getItem("webrobot.lesson") || 0) || 0, hasLeRobot = false;
+const lessonKey = (l) => `webrobot.code.${l.file}`;
+async function lessonCode(l) {
+  original[l.file] ??= await (await fetch(here(`../guest/lessons/${l.file}`))).text();
+  return localStorage.getItem(lessonKey(l)) ?? original[l.file];
+}
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+$("lessonTabs").innerHTML = LESSONS.map((l, k) =>
+  `<button data-k="${k}" title="${esc(l.title)}"><span class="n">${k + 1}</span>${esc(l.short)}</button>`).join("");
+for (const b of $("lessonTabs").querySelectorAll("button")) b.onclick = () => showLesson(Number(b.dataset.k));
+async function showLesson(k) {
+  currentLesson = k = Math.max(0, Math.min(LESSONS.length - 1, k));
+  localStorage.setItem("webrobot.lesson", String(k));
+  const l = LESSONS[k];
+  for (const b of $("lessonTabs").querySelectorAll("button")) b.classList.toggle("on", Number(b.dataset.k) === k);
+  const unavailable = l.needs === "lerobot" && vm && !hasLeRobot;
+  $("lessonCard").innerHTML = `<h3>${k + 1}. ${esc(l.title)}</h3><p>${esc(l.goal)}</p>` +
+    `<div class="tags">${l.tags.map((t) => `<span>${esc(t)}</span>`).join("")}${l.moves ? '<span style="color:#f0883e;border-color:#f0883e66">팔이 움직임</span>' : '<span>읽기만 함</span>'}</div>` +
+    `<p class="try">도전: ${esc(l.try)}</p>` + (unavailable ? `<p style="color:#f85149">이 레슨은 WebRobot 이미지(LeRobot 포함)에서만 실행됩니다.</p>` : "");
+  $("editor").value = await lessonCode(l);
+  updateFileLabel();
+}
+function updateFileLabel() {
+  const l = LESSONS[currentLesson];
+  const edited = original[l.file] !== undefined && $("editor").value !== original[l.file];
+  $("lessonFile").textContent = `~/lessons/${l.file}${edited ? " · 수정함" : ""}`;
+}
+$("editor").oninput = () => { localStorage.setItem(lessonKey(LESSONS[currentLesson]), $("editor").value); updateFileLabel(); };
+$("editor").onkeydown = (e) => {      // Tab indents with four spaces, as Python wants
+  if (e.key !== "Tab") return;
+  e.preventDefault();
+  const t = e.target, s = t.selectionStart;
+  t.setRangeText("    ", s, t.selectionEnd, "end");
+  t.dispatchEvent(new Event("input"));
 };
-// LeRobot's own motor bus (SerialMotorsBus, the class its SO-101 follower uses): read-only, safe on a real arm
-$("lerobot").onclick = () => runExclusive("python3 /work/lerobot_bus.py /dev/ttyACM0 20");
+$("resetLesson").onclick = () => {
+  const l = LESSONS[currentLesson];
+  if ($("editor").value !== original[l.file] && !confirm("고친 코드를 버리고 원래 코드로 되돌릴까요?")) return;
+  localStorage.removeItem(lessonKey(l));
+  showLesson(currentLesson);
+};
+$("runLesson").onclick = () => {
+  const l = LESSONS[currentLesson], real = $("source").value === "serial";
+  if (l.needs === "lerobot" && !hasLeRobot) return say("이 레슨은 WebRobot 이미지(LeRobot 포함)에서만 실행됩니다.");
+  if (real && l.moves && !confirm(`실제 로봇팔이 움직입니다. 각 관절은 시작 자세에서 최대 ±25°까지만, 절반 속도로 움직이고 끝나면 처음 자세로 돌아가 힘을 풉니다.\n\n팔 주변을 비웠나요?`)) return;
+  const b64 = btoa(String.fromCharCode(...new TextEncoder().encode($("editor").value)));
+  view?.clearTrail();                 // each run draws its own path
+  // exec: python replaces the shell, so ■ 정지 (SIGINT) reaches it and `with Arm()` still parks the arm
+  return runExclusive(`mkdir -p ~/lessons && cd ~/lessons && printf %s '${b64}' | base64 -d > ${l.file} && ` +
+    `exec env PYTHONPATH=/work/lessons WEBROBOT_REAL=${real ? 1 : 0} python3 -u ${l.file}`,
+  { label: `python3 ${l.file}${$("editor").value !== original[l.file] ? "   (수정한 코드)" : ""}` });
+};
+$("stopLesson").onclick = () => { try { running?.kill("SIGINT"); } catch {} };
+showLesson(currentLesson);
 $("cmd").onsubmit = (e) => { e.preventDefault(); const c = $("line").value.trim(); if (c) { $("line").value = ""; runExclusive(c); } };

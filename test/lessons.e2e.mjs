@@ -1,0 +1,53 @@
+// Every lesson in guest/lessons runs to the end against the simulated SO-101, through the bridge, on the prebuilt
+// image (or plain Debian with the network when there is no image). Plus: ik() and fk() agree.
+import { existsSync } from "node:fs";
+import { bootDebian, prepareGuest } from "../src/node-vm.mjs";
+import { startSerialBridge } from "../src/bridge.mjs";
+import { SimSerialPort } from "../src/so101-sim.mjs";
+
+const IMAGE = existsSync("dist/webrobot.erofs") ? "dist/webrobot.erofs" : undefined;
+const vm = await bootDebian({ work: "work/lessons-test", image: IMAGE, net: !IMAGE, mounts: { "/work": "guest" } });
+await prepareGuest(vm);
+const port = new SimSerialPort({ latencyMs: 1 }); await port.open();
+await startSerialBridge(vm, port, { log: () => {} });
+
+let ok = true;
+const check = (cond, what) => { console.log(`${cond ? "ok  " : "FAIL"} ${what}`); ok &&= !!cond; };
+const py = (cmd) => vm.exec("sh", ["-c", `cd /tmp && PYTHONPATH=/work/lessons ${cmd} 2>&1`], { user: "user" });
+
+const rt = await py(`python3 -c '
+import random
+from so101 import ik, fk
+worst = 0
+for _ in range(300):
+    x, y, z, p = random.uniform(8, 22), random.uniform(-12, 12), random.uniform(3, 25), random.choice([90, 135, 180])
+    try: q = ik(x, y, z, p)
+    except ValueError: continue
+    fx, fy, fz = fk({**q, "wrist_roll": 0, "gripper": 0})
+    worst = max(worst, abs(fx - x), abs(fy - y), abs(fz - z))
+print("IKFK", worst)'`);
+const worst = Number(rt.stdout.match(/IKFK (\S+)/)?.[1]);
+check(worst < 1e-6, `ik() and fk() agree (worst error ${worst} cm)`);
+
+const LESSONS = [
+  ["01_hello_servo.py", /모델 = .* = 777/],
+  ["02_read_pose.py", /번 읽음/],
+  ["03_move_joint.py", /끝\./],
+  ["04_hello_wave.py", /안녕하세요/],
+  ["05_draw_shape.py", /완성/],
+  ["06_pick_and_place.py", /완료/],
+  ["07_teach_replay.py", /녹화 끝/],
+  ["08_lerobot.py", /LEROBOT_OK sync_read 20\/20/],
+];
+for (const [file, want] of LESSONS) {
+  if (file === "08_lerobot.py" && !IMAGE) { console.log("skip 08 (no prebuilt image)"); continue; }
+  const t0 = performance.now();
+  const r = await py(`python3 -u /work/lessons/${file}`);
+  const s = ((performance.now() - t0) / 1000).toFixed(1);
+  check(r.exitCode === 0 && want.test(r.stdout), `${file} (${s} s)`);
+  if (r.exitCode !== 0 || !want.test(r.stdout)) console.log(r.stdout.slice(-1500));
+}
+const end = [...port.servos.values()].map((s) => Math.round(s.pos));
+console.log("simulator pose at the end:", end.join(" "));
+console.log(ok ? "PASS" : "FAIL");
+process.exit(ok ? 0 : 1);

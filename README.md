@@ -35,6 +35,29 @@ Linux commands and the same LeRobot code run in the tab.
 It is not only for robot arms. Any USB serial device (an Arduino, an ESP32, a drone's flight controller) can be
 picked in the page; it becomes `/dev/ttyACM0` in Linux at the chosen speed, for Python and Linux tools to use.
 
+## Lessons
+
+The page teaches step by step. Each lesson is a short Python program in [`guest/lessons/`](guest/lessons); it is
+shown in an editor, can be changed and run again, and runs in the tab's Linux against the arm. A 3D view (three.js)
+shows the arm, the gripper tip's path, and a cube to pick up.
+
+| # | Lesson | What it teaches |
+|---|---|---|
+| 1 | Talk to a servo byte by byte | serial packets, checksum, hex, little-endian (pyserial only) |
+| 2 | Read the pose | sensors, steps to degrees, sampling rate (move the arm or the sliders while it reads) |
+| 3 | Move a joint | torque, goal position, interpolation, minimum-jerk vs linear profiles |
+| 4 | Say hello | keyframe animation |
+| 5 | Draw in the air | coordinates, inverse and forward kinematics (draws a heart, a star or a circle) |
+| 6 | Pick and place | breaking a task into motions; the cube must end on the target pad |
+| 7 | Teach and replay | demonstrations as data: how LeRobot collects datasets for imitation learning |
+| 8 | LeRobot | the same arm through LeRobot's `SerialMotorsBus` |
+
+The lessons share [`so101.py`](guest/lessons/so101.py): degrees instead of servo steps, smooth moves, and `ik()`
+/ `fk()` with the same geometry the 3D view is drawn with. With the simulator and torque off, the joint sliders
+move the arm the way a hand moves a real one. **■ Stop** interrupts a lesson; the arm still returns to where it
+started and torque is released. On a real arm, moving lessons ask first and keep each joint within ±25° of its
+starting pose at half speed, since the simulator's angles are not a real arm's calibration.
+
 ## What works (2026-11-28)
 
 | Step | Checked how | Result |
@@ -46,6 +69,8 @@ picked in the page; it becomes `/dev/ttyACM0` in Linux at the chosen speed, for 
 | Prebuilt image: Python, pyserial, socat, the Feetech SDK and LeRobot 0.7's motor layer installed | `npm run test:image` | boots with **no network**; first visit ready in about 5 s (was about 2 minutes) |
 | LeRobot's own `SerialMotorsBus` (what its SO-101 follower uses), through the bridge | `npm run test:image`, button 4 | handshake with 6 motors, 20/20 sync reads at about 300 Hz |
 | Served like a static host (no COOP/COEP headers, as on GitHub Pages) | `NO_COI=1 npm run test:web` | all of the above passes |
+| The eight lessons against the simulator; `ik()` and `fk()` agree | `npm run test:lessons` | all run to the end; worst IK/FK error 1e-14 cm |
+| The page's 3D view and lessons (headless Chromium) | `npm run test:web` | edited code runs; a double click runs once; sliders move the arm; the heart is drawn; the cube lands on the pad; ■ Stop parks the arm and releases torque |
 
 Raw round trip through the bridge: a ping takes 1.5 ms at the median and 3.2 ms at p99. A 6-servo sync read takes
 2.4 ms and 4.3 ms. The loop rate is limited by Python running on unkernel's emulated aarch64 CPU, not by the bridge.
@@ -67,9 +92,9 @@ needs an `https://` address or `localhost`.
 
 In Chrome or Edge:
 1. Pick **simulator**, **real SO-101 (Web Serial)**, or **another USB serial device** and its speed.
-2. Press **1** and wait about 5 seconds.
-3. Press **2** (`so101_check.py`), **3** (`wave.py`) or **4** (LeRobot's motor bus, read-only).
-4. Or type any Linux command, for example `ls -l /dev/ttyACM0`.
+2. Press **▶ Linux 부팅 + 로봇 연결** and wait about 5 seconds.
+3. Pick a lesson, read the code, press **▶ 실행**. Change the code and run it again.
+4. Or type any Linux command, for example `ls /work/lessons`.
 
 Page options: `?net` gives the guest the network (for `pip install`), `?wisp=wss://…` picks the Wisp proxy,
 `?debian` boots plain Debian.
@@ -104,6 +129,8 @@ GitHub release named in that workflow, and the workflow checks its SHA-256.
 - **`src/bus-client.mjs`:** a Feetech client in JavaScript, for direct control without Linux and for the tests.
 - **`guest/`:** the programs that run inside Linux. `so101_check.py` finds the servos, moves them and measures
   the loop rate. `wave.py` runs a read-and-write control loop.
+- **`web/arm3d.mjs`:** the 3D view (three.js, served from this site, not a CDN). It renders only when something
+  changes, so the emulated Linux keeps the CPU. **`web/lessons.mjs`:** the lesson list and texts.
 - **`tools/build-image.mjs`:** builds the prebuilt image. It boots unkernel's Debian under Node, installs
   everything, copies the root file system out and packs it as erofs, like unkernel's own images.
 - **`server.mjs`:** a dependency-free dev server. It serves pages cross-origin isolated, supports Range requests
@@ -132,4 +159,5 @@ GitHub release named in that workflow, and the workflow checks its SHA-256.
 ## Licence
 
 MIT for this project's code. unkernel is GPL-2.0 (kernel) and MIT (SDK); Debian, Python, pyserial, the Feetech
-SDK, LeRobot and the other packages in the prebuilt image keep their own licences.
+SDK, LeRobot, three.js (MIT) and the other packages in the prebuilt image keep their own licences. The 3D arm is
+drawn from simple shapes in the SO-101's proportions, not from its CAD files.
