@@ -38,6 +38,7 @@ const LESSONS = [
   ["06_pick_and_place.py", /완료/],
   ["07_teach_replay.py", /녹화 끝/],
   ["08_lerobot.py", /LEROBOT_OK sync_read 20\/20/],
+  ["09_robot_show.py", /T H E {4}E N D[\s\S]*공연 시간/],
 ];
 for (const [file, want] of LESSONS) {
   if (file === "08_lerobot.py" && !IMAGE) { console.log("skip 08 (no prebuilt image)"); continue; }

@@ -424,14 +424,25 @@ async function runFile() {
   if (l?.needs === "lerobot" && !hasLeRobot) return say("이 레슨은 WebRobot 이미지(LeRobot 포함)에서만 실행됩니다.");
   if (real && (l ? l.moves : true) && !confirm("실제 로봇팔이 움직일 수 있습니다. 각 관절은 시작 자세에서 최대 ±25°까지만, 절반 속도로 움직이고 끝나면 처음 자세로 돌아가 힘을 풉니다.\n\n팔 주변을 비웠나요?")) return;
   editor?.clearError();
-  view?.clearTrail();                 // each run draws its own path
+  view?.clearTrail(); view?.setTrailMode("fade");     // each run draws its own path
   const [dir, name] = p.split("/");
   const sync = ws.syncScript();
   // exec: python replaces the shell, so ■ 정지 (SIGINT) reaches it and `with Arm()` still parks the arm
   let errAt = null;
   const end = await runExclusive(`${sync} && cd ~/ws/${dir} && exec env PYTHONPATH=$HOME/ws/lessons WEBROBOT_REAL=${real ? 1 : 0} python3 -u ${name}`, {
     label: `python3 ${p}${ws.edited(p) ? "   (수정한 코드)" : ""}`,
-    onLine: (line) => { const m = line.match(TRACE); if (m && ws.exists(m[1])) errAt = { path: m[1], line: Number(m[2]) }; return true; },
+    onLine: (line) => {
+      // so101.view(): "@@view clear | reset | trail rainbow|fade" steers the 3D view; not shown in the terminal
+      const v = line.match(/^@@view (\w+)(?: (\w+))?/);
+      if (v) {
+        if (v[1] === "clear") view?.clearTrail();
+        else if (v[1] === "reset") view?.resetScene();
+        else if (v[1] === "trail") view?.setTrailMode(v[2]);
+        return false;
+      }
+      const m = line.match(TRACE); if (m && ws.exists(m[1])) errAt = { path: m[1], line: Number(m[2]) };
+      return true;
+    },
   });
   ws.markSynced();
   const code = end?.type === "exit" ? end.code : null;
