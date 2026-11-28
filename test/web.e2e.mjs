@@ -33,6 +33,10 @@ try {
   const st = await page.textContent("#state");
   log(`boot + setup + bridge: ${((Date.now() - t0) / 1000).toFixed(1)} s, state "${st}"`);
   expect(st === "준비 완료", "page reached the ready state");
+  const steps = await page.$$eval("#steps li", (lis) => lis.map((li) => `${li.className}:${li.textContent.replace(/\s+/g, " ").trim()}`));
+  log(`progress: ${steps.join(" | ")} — ${await page.textContent("#ptitle")}, ${await page.textContent("#ptotal")}`);
+  expect(steps.length === 6 && steps.every((s) => s.startsWith("done:")), "all six progress steps are marked done");
+  expect(!(await page.textContent("#term")).includes("@@step"), "step marks are not shown in the terminal");
 
   // a double click must start one program only: two on one serial line read each other's replies
   await page.evaluate(() => { const b = document.getElementById("check"); b.click(); b.click(); });

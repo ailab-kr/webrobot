@@ -29,6 +29,84 @@ function print(text, cls) {
 const say = (m) => print(`\n▶ ${m}\n`, "#58a6ff");
 function state(text, kind = "") { const b = $("state"); b.textContent = text; b.className = `badge ${kind}`; }
 
+// ---- boot progress: which stage, how long each took, and what the installer is doing right now -------------
+// The stages are real ones (the page's own steps and the "@@step" marks of the guest setup); nothing is estimated.
+// The time of the last complete boot on this browser is remembered, so the page can say what to expect.
+const STEPS = [
+  ["robot", "로봇 연결"],
+  ["boot", "Linux 부팅"],
+  ["apt-update", "패키지 목록 받기"],
+  ["apt-install", "Python · socat 설치"],
+  ["pip", "Feetech SDK 설치"],
+  ["bridge", "/dev/ttyACM0 연결"],
+];
+const progress = {
+  t0: 0, at: {}, timer: null, current: null,
+  el: (id) => document.querySelector(`#steps li[data-id="${id}"]`),
+  bar: (id) => document.querySelector(`#pbar i[data-id="${id}"]`),
+  begin() {
+    $("steps").innerHTML = STEPS.map(([id, name]) => `<li data-id="${id}"><span class="mark">○</span><span>${name}</span><span class="t"></span></li>`).join("");
+    $("pbar").innerHTML = STEPS.map(([id]) => `<i data-id="${id}"></i>`).join("");
+    $("progress").hidden = false;
+    this.t0 = performance.now(); this.at = {}; this.current = null;
+    let last = null;
+    try { last = JSON.parse(localStorage.getItem("webrobot.lastBoot")); } catch {}
+    $("phint").textContent = last
+      ? `지난번에는 ${last.seconds}초 걸렸습니다${last.installed ? " (패키지를 새로 설치함)" : " (설치된 패키지를 그대로 씀)"}.`
+      : "처음에는 패키지를 받아 설치하느라 1~2분쯤 걸립니다. 한 번 설치하면 다음부터는 몇 초입니다.";
+    this.timer = setInterval(() => this.tick(), 200);
+    this.tick();
+  },
+  tick() {
+    const now = performance.now();
+    $("ptotal").textContent = `${((now - this.t0) / 1000).toFixed(0)}초`;
+    if (this.current) this.el(this.current).querySelector(".t").textContent = `${((now - this.at[this.current]) / 1000).toFixed(0)}초`;
+  },
+  mark(id, cls, mark, note) {
+    const li = this.el(id); li.className = cls; li.querySelector(".mark").textContent = mark;
+    if (note !== undefined) li.querySelector(".t").textContent = note;
+    this.bar(id).className = cls;
+  },
+  // start a stage; the one before it is finished with its time
+  start(id) {
+    if (this.current === id) return;
+    this.finish();
+    this.current = id; this.at[id] = performance.now();
+    this.mark(id, "active", "●");
+    $("ptitle").textContent = `${STEPS.findIndex(([s]) => s === id) + 1}/${STEPS.length} · ${STEPS.find(([s]) => s === id)[1]}`;
+    $("pact").textContent = "";
+  },
+  finish(note) {
+    if (!this.current) return;
+    this.mark(this.current, "done", "✓", note ?? `${((performance.now() - this.at[this.current]) / 1000).toFixed(1)}초`);
+    this.current = null;
+  },
+  skip(id, note) { this.mark(id, "done", "✓", note); },
+  // with the prebuilt image nothing is installed: say so, unless a time from an earlier boot is already shown
+  prebuilt(yes) {
+    let last = null;
+    try { last = JSON.parse(localStorage.getItem("webrobot.lastBoot")); } catch {}
+    if (yes && !last) $("phint").textContent = "Python과 LeRobot이 들어 있는 이미지를 씁니다. 설치 단계는 건너뜁니다.";
+  },
+  activity(line) { const s = line.trim(); if (s) $("pact").textContent = s; },
+  end(ok, installed) {
+    clearInterval(this.timer);
+    const seconds = Math.round((performance.now() - this.t0) / 1000);
+    if (ok) {
+      this.finish();
+      $("ptitle").textContent = "준비 완료";
+      $("ptotal").textContent = `모두 ${seconds}초`;
+      $("pact").textContent = "";
+      $("phint").textContent = "2번·3번 버튼이나 아래 입력창으로 리눅스 명령을 실행하세요.";
+      try { localStorage.setItem("webrobot.lastBoot", JSON.stringify({ seconds, installed })); } catch {}
+    } else {
+      if (this.current) this.mark(this.current, "fail", "✕");
+      $("ptitle").textContent = "멈췄습니다";
+      $("phint").textContent = "아래 터미널의 마지막 줄을 확인하세요. 1번을 다시 누르면 처음부터 시도합니다.";
+    }
+  },
+};
+
 // ---- arm model fed from the traffic tap -------------------------------------------------------------------
 const joints = new Map(SO101_JOINTS.map((n, k) => [k + 1, { name: n, pos: 2048 }]));
 const toDev = new FrameParser(), toGuest = new FrameParser();
@@ -85,10 +163,23 @@ requestAnimationFrame(drawArm);
 
 // ---- running programs in the guest, streamed into the terminal ----------------------------------------------
 let vm = null, bridge = null, port = null;
-async function run(cmd, { user, label } = {}) {
+// onLine(line): called for every complete line of output; return false to keep that line out of the terminal.
+async function run(cmd, { user, label, onLine } = {}) {
   print(`$ ${label ?? cmd}\n`, "#8b949e");
   const p = await vm.spawn("sh", ["-c", cmd], { pty: false, ...(user ? { user } : {}) });
-  const pump = async (s, color) => { const r = s.getReader(); for (;;) { const { value, done } = await r.read(); if (done) break; print(dec.decode(value, { stream: true }), color); } };
+  const pump = async (s, color) => {
+    const r = s.getReader(), d = new TextDecoder();
+    let rest = "";
+    for (;;) {
+      const { value, done } = await r.read();
+      if (done) break;
+      const text = d.decode(value, { stream: true });
+      if (!onLine) { print(text, color); continue; }
+      const lines = (rest + text).split("\n"); rest = lines.pop();
+      for (const line of lines) if (onLine(stripAnsi(line)) !== false) print(line + "\n", color ?? "#6e7681");
+    }
+    if (onLine && rest && onLine(stripAnsi(rest)) !== false) print(rest + "\n", color ?? "#6e7681");
+  };
   await Promise.all([pump(p.stdout), pump(p.stderr, "#f0883e")]);
   return p.exited ?? p.ended;
 }
@@ -133,17 +224,21 @@ async function openRobot(source) {
 
 $("boot").onclick = async () => {
   $("boot").disabled = true; $("source").disabled = true;
+  let installed = false;
   try {
     const source = $("source").value;
     state("로봇 연결 중", "warn");
-    port = await openRobot(source);           // Web Serial asks for the device here, on the click
+    port = await openRobot(source);           // Web Serial asks for the device here, on the click (no await before it)
+    progress.begin(); progress.start("robot");
     say(`장치: ${{ serial: "SO-101 (Web Serial)", device: `USB 시리얼 장치 ${$("baud").value} bps`, sim: "시뮬레이터 SO-101" }[source]} (USB ${JSON.stringify(port.getInfo?.() ?? {})})`);
 
-    state("Linux 부팅 중", "warn");
+    state("Linux 부팅 중", "warn"); progress.start("boot");
     const files = Object.fromEntries(await Promise.all(GUEST_FILES.map(async (f) =>
       [f, await (await fetch(here(`../guest/${f}`))).text()])));
     const prebuilt = !params.has("debian") && (await fetch(IMAGE, { method: "HEAD" }).then((r) => r.ok, () => false));
     const useNet = !prebuilt || params.has("net");   // ?net: the guest gets the network (pip, apt) via a Wisp proxy
+    progress.prebuilt(prebuilt);
+    progress.activity(prebuilt ? "WebRobot 이미지(Debian + Python + LeRobot)를 읽고 커널을 시작합니다" : "Debian 이미지를 읽고 커널을 시작합니다");
     const t0 = performance.now();
     vm = await createKernel({
       distro: prebuilt ? IMAGE : FALLBACK,
@@ -155,11 +250,30 @@ $("boot").onclick = async () => {
     say(`${prebuilt ? "WebRobot 이미지(Debian 13 + Python + LeRobot)" : "Debian"} 부팅 ${Math.round(performance.now() - t0)} ms` +
       (useNet ? " · 네트워크 켜짐" : " · 네트워크 없음(필요 없음)"));
 
-    state("패키지 확인 중", "warn");
-    if (!prebuilt) say("기본 Debian: python3, pyserial, socat, feetech-servo-sdk를 설치합니다 (첫 실행만 몇 분)");
-    await run(GUEST_SETUP, { user: "root", label: prebuilt ? "check: python3, pyserial, socat, Feetech SDK" : "sudo sh guest-setup (apt: python3 python3-serial socat; pip: feetech-servo-sdk)" });
+    state(prebuilt ? "패키지 확인 중" : "패키지 준비 중", "warn");
+    if (!prebuilt) say("기본 Debian: python3, pyserial, socat, feetech-servo-sdk를 설치합니다 (첫 실행만 1~2분)");
+    // The setup marks its stages with "@@step <name>" lines; everything else it prints is shown as the current
+    // activity and, dimmed, in the terminal.
+    await run(GUEST_SETUP, {
+      user: "root",
+      label: prebuilt ? "check: python3, pyserial, socat, Feetech SDK" : "sudo sh guest-setup (apt: python3 python3-serial socat; pip: feetech-servo-sdk)",
+      onLine: (line) => {
+        const m = line.match(/^@@step (\S+)/);
+        if (!m) { progress.activity(line); return true; }
+        if (m[1] === "installed") {
+          progress.finish();
+          for (const id of ["apt-update", "apt-install", "pip"]) progress.skip(id, prebuilt ? "이미지에 들어 있음" : "설치돼 있음");
+        } else if (m[1] === "configure") {
+          progress.finish();
+        } else {
+          installed = true; progress.start(m[1]);
+        }
+        return false;                         // marks are not shown in the terminal
+      },
+    });
 
-    state("브리지 연결 중", "warn");
+    state("브리지 연결 중", "warn"); progress.start("bridge");
+    progress.activity("리눅스 안에 /dev/ttyACM0를 만들고 로봇과 잇습니다");
     bridge = await startSerialBridge(vm, port, { log: (m) => say(m), onTraffic: tap });
     setInterval(() => {
       const s = bridge.stats, sim = port.stats;
@@ -167,6 +281,7 @@ $("boot").onclick = async () => {
         (sim ? `\nsimulator packets ${sim.packets}` : "");
     }, 500);
 
+    progress.end(true, installed);
     state("준비 완료", "ok");
     // the SO-101 programs only make sense on a Feetech bus; any device gets the terminal and /dev/ttyACM0
     // LeRobot is in the prebuilt image only
@@ -177,6 +292,7 @@ $("boot").onclick = async () => {
     say("준비 완료. 위 버튼이나 아래 입력창으로 리눅스 명령을 실행하세요.");
     window.h3 = { vm, bridge, port };          // for the console and automated tests
   } catch (e) {
+    if (!$("progress").hidden) progress.end(false);
     state("오류", "warn"); print(`\n${e.stack || e}\n`, "#f85149");
     $("boot").disabled = false; $("source").disabled = false;
   }
