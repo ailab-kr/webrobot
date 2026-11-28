@@ -1,0 +1,83 @@
+# WebRobot
+
+**웹브라우저에서 바로 실제 로봇을 움직입니다. Linux, Python, LeRobot이 탭 안에서 돌아가고, 설치는 필요 없습니다.**
+
+[English](README.md) · **한국어**
+
+> 이 문서는 [영문 README](README.md)의 한국어판입니다. 두 문서의 내용이 다르면 영문판이 기준입니다.
+
+WebRobot은 브라우저 탭 안에서 도는 리눅스로 LeRobot SO-101 로봇팔을 제어합니다. PC에는 아무것도 설치하지 않습니다.
+
+리눅스는 [unkernel](https://github.com/pithings/unkernel)이 띄웁니다. unkernel은 리눅스 커널을 WebAssembly로 컴파일해 브라우저에서 Debian을 실행합니다. 로봇팔의 USB 시리얼 포트는 크롬의 Web Serial API로 열고, 그 리눅스 안에서 `/dev/ttyACM0`로 보이게 합니다. 그래서 수정하지 않은 리눅스 프로그램(pyserial, LeRobot이 쓰는 Feetech SDK)이 서보를 그대로 움직입니다.
+
+```
+SO-101 ─USB─▶ Chrome(Web Serial) ─▶ 브리지(JS) ─▶ vsock ─▶ socat ─▶ /dev/ttyACM0 ─▶ Python / LeRobot SDK
+                                                  └ unkernel: Debian 13, WebAssembly 위의 Linux 7.3 ┘
+```
+
+> **상태: 시제품.** 아래 결과는 모두 Feetech 통신을 바이트 단위까지 흉내 내는 **SO-101 시뮬레이터**로 확인했습니다. Node와 헤드리스 Chromium(실제 페이지) 양쪽에서 돌렸습니다. **실제 로봇팔로는 아직 돌려 보지 않았고**, Web Serial은 사람이 장치를 골라야 합니다. [아직 확인하지 않은 것](#아직-확인하지-않은-것)을 먼저 읽어 주세요.
+
+## 왜 만드나
+
+피지컬 AI 수업에서 가장 어려운 것은 로봇이 아니라 환경 구축입니다. 학생마다 리눅스를 설치하고, USB 시리얼을 잡고, Python과 로봇 소프트웨어를 깔아야 합니다. WebRobot을 쓰면 웹 페이지 하나만 열면 됩니다. 같은 리눅스 명령과 같은 LeRobot 코드가 탭 안에서 돌아갑니다.
+
+## 지금 되는 것 (2026-11-28)
+
+| 단계 | 확인 방법 | 결과 |
+|---|---|---|
+| Feetech 프로토콜과 SO-101 시뮬레이터(STS3215 6개) | `npm test` | 공식 예제 패킷과 일치. 리눅스 없이 6개 서보 동기 읽기 764Hz |
+| unkernel 속 Debian에 apt·pip로 설치 | Node | python3 3.13, pyserial 3.5, socat, feetech-servo-sdk. 두 번째 부팅부터 약 1초 만에 준비됨(영구 디스크) |
+| 시리얼 브리지: Web Serial 모양 포트 ⇄ vsock ⇄ `/dev/ttyACM0` | `npm run test:bridge` | 서보 6/6 감지, 모두 목표 위치 도달, 동기 읽기 100/100, 35Hz |
+| 실제 브라우저(헤드리스 Chromium)에서 페이지 실행 | `npm run test:web` | 부팅, 설치, 브리지, 두 프로그램 실행까지 완료. 제어 루프(`wave.py`) 23Hz, 놓친 응답 0. 화면의 로봇팔 그림이 리눅스 프로그램의 동작을 따라감 |
+
+브리지를 거친 왕복 시간은 핑이 중앙값 1.5ms·p99 3.2ms, 6개 서보 동기 읽기가 2.4ms·4.3ms입니다. 루프 속도를 막는 것은 브리지가 아니라, unkernel이 aarch64 CPU를 에뮬레이션하며 돌리는 Python입니다.
+
+## 실행
+
+Node 24 이상과 Linux, macOS 또는 WSL2가 필요합니다.
+
+```sh
+npm install
+npm start                      # http://localhost:8090/  (localhost로 여세요. 기본 Wisp 프록시는 localhost만 허용합니다)
+```
+
+크롬이나 엣지에서:
+1. **시뮬레이터**나 **실제 SO-101(Web Serial)**을 고릅니다.
+2. **1**번을 누르고 기다립니다. 처음에는 패키지를 설치하느라 약 2분이 걸립니다. 그다음부터는 IndexedDB에 남은 설치 결과를 그대로 씁니다.
+3. **2**번(`so101_check.py`)이나 **3**번(`wave.py`)을 누릅니다.
+4. 입력창에 리눅스 명령을 직접 넣을 수도 있습니다. 예: `ls -l /dev/ttyACM0`
+
+시험:
+
+```sh
+npm test                       # 프로토콜과 시뮬레이터
+npm run test:bridge            # Node에서 unkernel 속 Debian + 브리지 + 시뮬레이터
+npx playwright install --with-deps chromium && npm run test:web   # 헤드리스 Chromium에서 페이지 전체
+```
+
+## 동작 방식
+
+- **`src/feetech.mjs`:** Feetech SCS/STS 패킷 형식, 체크섬, 이어 받기 파서.
+- **`src/so101-sim.mjs`:** Web Serial `SerialPort`와 같은 모양의 SO-101 시뮬레이터. STS3215 제어 테이블을 가진 서보 6개가 있고, 토크를 켜면 목표 위치로 움직입니다.
+- **`src/bridge.mjs`:** 브리지의 호스트 쪽.
+  - 포트에 리더와 라이터를 하나씩 계속 붙여 두고, 바이트를 vsock으로 넘깁니다.
+  - 리눅스 안에서는 `socat`이 vsock 스트림을 `/dev/ttyACM0` pty로 바꿉니다. 붙잡아 두는 프로세스가 장치를 계속 열어 두므로 연결은 처음에 한 번만 맺습니다. 프로그램은 장치를 마음대로 열고 닫을 수 있습니다.
+  - 통신 엿보기(tap)를 켜면, 리눅스가 읽은 응답으로 페이지가 로봇팔을 그립니다.
+- **리눅스 준비**(`src/bridge.mjs`의 `GUEST_SETUP`):
+  - apt로 python3, pyserial, socat을, pip로 LeRobot의 Feetech SDK를 설치합니다.
+  - 프로그램을 고치지 않고, `.pth` 훅으로 Feetech SDK의 응답 대기 한도를 16ms에서 100ms로 늘립니다(`FEETECH_LATENCY_MS`). SDK 자체의 Python 처리가 에뮬레이션 때문에 수십 ms 걸려서, 그대로 두면 이미 도착한 응답까지 시간 초과로 처리하기 때문입니다.
+- **`src/bus-client.mjs`:** JavaScript Feetech 클라이언트. 리눅스 없이 직접 제어할 때와 시험에 씁니다.
+- **`guest/`:** 리눅스 안에서 도는 프로그램입니다. `so101_check.py`는 서보를 찾아 움직이고 루프 속도를 잽니다. `wave.py`는 읽기와 쓰기를 반복하는 제어 루프입니다.
+- **`server.mjs`:** 의존성 없는 개발 서버. 페이지를 교차 출처 격리 상태로 내고, 배포판 이미지의 Range 요청을 처리하고, unkernel SDK를 함께 제공합니다.
+
+## 아직 확인하지 않은 것
+
+- **실제 SO-101.** 실제 팔에서는 Web Serial이 USB 어댑터 지연을 더하고, 팔의 캘리브레이션과 관절 한계도 중요해집니다. 그래서 페이지는 실제 팔을 움직이기 전에 확인을 받고, 움직임을 작게(±150스텝, 약 13°) 합니다.
+- **LeRobot 본체.** 지금까지는 `FeetechMotorsBus`가 쓰는 것과 같은 Feetech SDK 호출만 돌렸습니다. `lerobot` 패키지는 PyTorch를 함께 설치합니다. unkernel에 설치되는지, 에뮬레이션된 CPU에서 얼마나 느린지는 아직 시험하지 않았습니다. 학습과 정책 추론은 탭 밖의 교실 서버가 맡는 구조를 계획하고 있습니다.
+- **루프 속도.** 브라우저 23Hz, Node 35Hz로, 원격조작이 원하는 30Hz 이상에 조금 못 미칩니다. 리눅스 CPU를 늘리거나 버스 루프를 컴파일된 도우미로 처리하면 차이를 줄일 수 있을 것입니다.
+- **브라우저.** 헤드리스 Chromium 159에서만 시험했습니다. Web Serial은 크롬과 엣지에만 있습니다.
+- **unkernel 자체**는 v0.2.0(2026-11-27)이고 실험 단계입니다. `package.json`에 버전을 고정해 두었습니다.
+
+## 라이선스
+
+이 프로젝트의 코드는 MIT입니다. unkernel은 GPL-2.0(커널)과 MIT(SDK)이고, Debian, Python, pyserial, Feetech SDK는 각자의 라이선스를 따릅니다.

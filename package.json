@@ -1,7 +1,8 @@
 {
-  "name": "h3-webrobot",
+  "name": "@ailab-kr/webrobot",
   "version": "0.1.0",
   "private": true,
+  "repository": "github:ailab-kr/webrobot",
   "description": "Control a LeRobot SO-101 arm from Linux running inside a browser tab (unkernel) over Web Serial",
   "license": "MIT",
   "type": "module",

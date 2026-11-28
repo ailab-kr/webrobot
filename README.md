@@ -1,6 +1,15 @@
-# h3-webrobot
+# WebRobot
 
-**Control a LeRobot SO-101 arm from Linux running inside a browser tab, with nothing installed on the PC.**
+**Control real robots from a web browser. Linux, Python and LeRobot run in the tab, with no installation.**
+
+**English** · [한국어](README.ko.md)
+
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Status: prototype](https://img.shields.io/badge/status-prototype-orange.svg)
+
+(Not a web crawler: "robot" here is a physical robot arm.)
+
+WebRobot drives a LeRobot SO-101 arm from Linux running inside a browser tab, with nothing installed on the PC.
 
 The page boots Debian on [unkernel](https://github.com/pithings/unkernel), which is Linux compiled to WebAssembly.
 The arm's USB serial port, opened with Chrome's Web Serial API, appears in that Linux as `/dev/ttyACM0`. Unmodified

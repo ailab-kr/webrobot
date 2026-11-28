@@ -22,9 +22,9 @@ export const GUEST_SETUP = [
   // on replies that did arrive. Widen the budget for every program, LeRobot included, without changing their code.
   // (a .pth line, not sitecustomize.py: Debian ships its own sitecustomize, which comes first on sys.path)
   "SITE=$(python3 -c 'import site; print(site.getsitepackages()[0])'); mkdir -p \"$SITE\"",
-  "echo 'import h3_feetech_latency' > \"$SITE/h3_feetech_latency.pth\"",
-  "cat > \"$SITE/h3_feetech_latency.py\" <<'EOF'",
-  "# h3-webrobot: serial bridge in unkernel. Give Feetech replies FEETECH_LATENCY_MS (default 100) instead of 16 ms.",
+  "echo 'import webrobot_feetech_latency' > \"$SITE/webrobot_feetech_latency.pth\"",
+  "cat > \"$SITE/webrobot_feetech_latency.py\" <<'EOF'",
+  "# webrobot: serial bridge in unkernel. Give Feetech replies FEETECH_LATENCY_MS (default 100) instead of 16 ms.",
   "import os, site, sys",
   "# .pth files run while site dirs are still being added: pyserial's dir may not be on sys.path yet",
   "for _d in site.getsitepackages():",

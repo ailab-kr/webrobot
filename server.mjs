@@ -54,4 +54,4 @@ createServer(async (req, res) => {
   }
   res.writeHead(200, { ...headers, "content-length": st.size });
   req.method === "HEAD" ? res.end() : createReadStream(file).pipe(res);
-}).listen(PORT, "127.0.0.1", () => console.log(`h3-webrobot: http://localhost:${PORT}/`));
+}).listen(PORT, "127.0.0.1", () => console.log(`webrobot: http://localhost:${PORT}/`));
