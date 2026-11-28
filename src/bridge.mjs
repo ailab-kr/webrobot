@@ -12,11 +12,19 @@
 export const GUEST_SETUP = [
   // python3, pyserial, socat (Debian), and LeRobot's Feetech SDK (PyPI): installed once, kept on the data disk
   "set -e",
+  // "@@step <name>" lines mark the stage for whoever shows progress (the page); apt and pip print what they are
+  // doing, so a first run of a minute or two is not a silent wait.
   "if ! command -v socat >/dev/null || ! python3 -c 'import serial, scservo_sdk' 2>/dev/null; then",
-  "  apt-get update -qq",
-  "  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3 python3-pip python3-serial socat >/dev/null",
-  "  pip3 install -q --root-user-action=ignore --break-system-packages feetech-servo-sdk",
+  "  echo '@@step apt-update'",
+  "  apt-get update -q",
+  "  echo '@@step apt-install'",
+  "  DEBIAN_FRONTEND=noninteractive apt-get install -y -q python3 python3-pip python3-serial socat",
+  "  echo '@@step pip'",
+  "  pip3 install --progress-bar off --root-user-action=ignore --break-system-packages feetech-servo-sdk",
+  "else",
+  "  echo '@@step installed'",
   "fi",
+  "echo '@@step configure'",
   // Python runs on an emulated CPU here, so the Feetech SDK's own work between sending and reading takes tens of
   // milliseconds; its fixed 16 ms reply budget (LATENCY_TIMER, meant for a USB adapter's latency) then times out
   // on replies that did arrive. Widen the budget for every program, LeRobot included, without changing their code.
