@@ -14,7 +14,7 @@ concurrency:
   group: pages
   cancel-in-progress: true
 env:
-  IMAGE_TAG: image-2026.11.28
+  IMAGE_TAG: image-2026.11.29
 jobs:
   # Two jobs, as GitHub's own Pages template has them: deploying in the job that uploaded the site sometimes asked
   # for the upload before GitHub listed it ("No artifacts named github-pages"), which failed the deploy.

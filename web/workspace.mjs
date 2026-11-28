@@ -6,7 +6,8 @@
 import { LESSONS } from "./lessons.mjs";
 
 const KEY = "webrobot.ws.v1";
-export const LESSON_FILES = ["so101.py", ...LESSONS.map((l) => l.file)];
+export const HELPERS = { "so101.py": "로봇 도우미 라이브러리", "gpu.py": "GPU 도우미 라이브러리" };
+export const LESSON_FILES = [...Object.keys(HELPERS), ...LESSONS.map((l) => l.file)];
 const STARTER = `# 나만의 프로그램: 레슨에서 배운 것을 조합해 보세요.
 # 실행: F5 또는 Ctrl+Enter, 정지: Shift+F5
 from so101 import Arm

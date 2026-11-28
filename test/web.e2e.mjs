@@ -15,7 +15,10 @@ if (server) await new Promise((r) => server.stdout.once("data", r));
 const log = (m) => console.log(`[${new Date().toISOString().slice(11, 19)}] ${m}`);
 mkdirSync("work", { recursive: true });
 
-const browser = await chromium.launch({ args: ["--enable-features=WebAssemblyJSPromiseIntegration"] });
+// WebGPU on SwiftShader (the CPU): headless Chromium has no GPU, lesson 10 needs one. Without ANGLE on SwiftShader
+// too, unkernel's WebGPU canvas check destroys the device, and every Vulkan program in the guest loses it.
+const browser = await chromium.launch({ args: ["--enable-features=WebAssemblyJSPromiseIntegration,Vulkan", "--enable-unsafe-webgpu",
+  "--use-webgpu-adapter=swiftshader", "--use-angle=swiftshader"] });
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
 const page = await ctx.newPage();
 page.on("pageerror", (e) => log(`pageerror: ${e.message}`));
@@ -40,7 +43,7 @@ try {
   // before booting: welcome, explorer, editor with Python highlighting
   await page.waitForSelector(".cm-editor .cm-line");
   const files = await page.$$eval("#files .file[data-path]", (els) => els.map((e) => e.dataset.path));
-  expect(files.filter((p) => p.startsWith("lessons/")).length === 10 && files.includes("my/hello.py"), `explorer: 9 lessons + so101.py + my/hello.py (${files.length} files)`);
+  expect(files.filter((p) => p.startsWith("lessons/")).length === 12 && files.includes("my/hello.py"), `explorer: 10 lessons + so101.py + gpu.py + my/hello.py (${files.length} files)`);
   const colors = await page.$$eval(".cm-content span", (s) => new Set(s.map((e) => getComputedStyle(e).color)).size);
   expect(colors >= 4, `the editor highlights Python (${colors} token colours)`);
   expect(await page.isVisible("#welcome"), "a welcome card explains the steps before starting");
@@ -147,6 +150,20 @@ try {
     log(`08_lerobot.py: ${lr?.[0]}`);
     expect(lr && lr[1] === lr[2], "lesson 8: LeRobot SerialMotorsBus reads all six motors");
   } else log("no prebuilt image: lesson 8 skipped");
+
+  // lesson 10: the GPU. Chromium's WebGPU (SwiftShader here) is a Vulkan device in the guest; the shader's voxel
+  // count matches numpy's, and the reachable space shows as a point cloud
+  if (/WebRobot 이미지/.test(await term())) {
+    await open("lessons/10_gpu_workspace.py"); await page.click("#runFile"); await idle();
+    t = await term();
+    const cloud = await page.evaluate(() => window.webrobotView.state.cloud);
+    log(`10: ${t.match(/장치: kwvk.*/)?.[0]} · ${t.match(/GPU는 .*/)?.[0]} · cloud ${cloud} points`);
+    const gpuOk = /GPU_OK/.test(t) && /kwvk \(WebGPU\)/.test(t);
+    expect(gpuOk, "lesson 10: a shader runs on the browser's WebGPU and agrees with numpy");
+    if (!gpuOk) console.log(t.slice(t.lastIndexOf("python3 lessons/10")).split("\n").filter((l) => !l.includes("│")).join("\n").slice(0, 3000));
+    expect(cloud > 1000 && !/@@view/.test(t), `lesson 10: the reachable space is drawn as a cut-away point cloud (${cloud} voxels)`);
+    await page.screenshot({ path: "work/web-e2e-gpu.png" });
+  }
   await open(`lessons/${L(6)}`);
   await page.screenshot({ path: "work/web-e2e.png" });
   log("screenshot: work/web-e2e.png");

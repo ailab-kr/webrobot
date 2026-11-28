@@ -2,11 +2,12 @@
 // page boots straight to a working Linux with no network (no Wisp proxy) and no first-run install.
 //
 //   python3, pyserial, socat (Debian) · feetech-servo-sdk, LeRobot's motor modules + rustypot (PyPI, no PyTorch)
-//   the Feetech reply budget hook (see src/bridge.mjs) · /usr/lib/kw-distro = "webrobot"
+//   the Feetech reply budget hook (see src/bridge.mjs) · libvulkan1, glslang-tools, gpu_run (lesson 10's GPU)
+//   /usr/lib/kw-distro = "webrobot"
 //
 // How: boot unkernel's Debian under Node with the network on and a fresh data disk, install, then tar the root
 // file system to a host directory mounted in the guest, and turn it into an erofs image (label kwroot) on the host
-// with the same options as unkernel's own images (zstd, fragments, dedupe). Needs: Linux host, root, mkfs.erofs.
+// with the same options as unkernel's own images (zstd, fragments, dedupe). Needs: Linux host, mkfs.erofs >= 1.7.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync, statSync, writeFileSync, readFileSync, existsSync } from "node:fs";
 import { createKernel, fetchDistro, directBackend, nodeFs } from "unkernel";
@@ -39,6 +40,15 @@ await root(`pip3 install -q --root-user-action=ignore --break-system-packages --
 await root("pip3 install -q --root-user-action=ignore --break-system-packages draccus huggingface_hub 'rustypot>=1.13.1,<2'");
 log(await root("cd /tmp && python3 -c 'import numpy, rustypot; from lerobot.motors import SerialMotorsBus; print(\"lerobot " + LEROBOT + " numpy\", numpy.__version__, \"rustypot ok\")'"));
 
+// the GPU (lesson 10): the Vulkan loader, the GLSL compiler, and gpu_run built here (the compiler is removed again)
+log("GPU: libvulkan1, glslang-tools, gpu_run (guest/tools/gpu_run.c)");
+await root("DEBIAN_FRONTEND=noninteractive apt-get install -y -qq libvulkan1 glslang-tools gcc libc6-dev libvulkan-dev >/dev/null");
+const src = await vm.exec("sh", ["-c", "cat > /tmp/gpu_run.c"], { user: "root", input: readFileSync("guest/tools/gpu_run.c", "utf8") });
+if (src.exitCode !== 0) throw new Error("copying gpu_run.c failed");
+await root("cc -O2 -Wall -o /usr/local/bin/gpu_run /tmp/gpu_run.c -lvulkan && rm /tmp/gpu_run.c");
+await root("DEBIAN_FRONTEND=noninteractive apt-get purge -y -qq gcc libc6-dev libvulkan-dev >/dev/null && apt-get autoremove -y -qq --purge >/dev/null");
+log(await root("command -v gpu_run glslangValidator && ldd /usr/local/bin/gpu_run | grep -c vulkan"));
+
 log("clean up and name the image");
 await root([
   "apt-get clean", "rm -rf /var/lib/apt/lists/* /root/.cache /home/user/.cache /var/cache/debconf/*-old",
@@ -50,18 +60,18 @@ await root([
 
 log("tar the root file system to the host (inside the guest; takes a few minutes)");
 const t0 = performance.now();
-await root("cd / && tar --numeric-owner --xattrs -cpf /out/rootfs.tar --exclude=./proc --exclude=./sys --exclude=./dev --exclude=./run --exclude=./tmp --exclude=./data --exclude=./out --exclude=./mnt --exclude=./media --exclude=./var/tmp .");
+// the mount points and scratch directories are kept, empty (with their owner and mode: /tmp is 1777)
+const EMPTY = ["proc", "sys", "dev", "run", "tmp", "data", "mnt", "media", "var/tmp"];
+await root(`cd / && tar --numeric-owner --xattrs -cpf /out/rootfs.tar --exclude=./out ${EMPTY.map((d) => `--exclude='./${d}/*'`).join(" ")} .`);
 log(`tar: ${(statSync(`${W}/out/rootfs.tar`).size / 1048576).toFixed(0)} MiB in ${Math.round((performance.now() - t0) / 1000)} s`);
 await vm.exec("poweroff", [], { user: "root" }).catch(() => {});
 
-log("erofs on the host");
-const R = `${W}/rootfs`;
-mkdirSync(R, { recursive: true });
-execFileSync("tar", ["--numeric-owner", "--xattrs", "-xpf", `${W}/out/rootfs.tar`, "-C", R]);
-for (const d of ["proc", "sys", "dev", "run", "tmp", "data", "mnt", "media", "var/tmp"]) mkdirSync(`${R}/${d}`, { recursive: true });
-execFileSync("chmod", ["1777", `${R}/tmp`, `${R}/var/tmp`]);
+// erofs straight from the tar (--tar=f): owners, modes and setuid bits come from the tar headers, so it neither
+// needs root nor depends on the host file system (unpacking on a Windows drive under WSL made every file 0777 and
+// root-less, which broke sudo)
+log("erofs on the host, from the tar");
 rmSync(OUT, { force: true });
-execFileSync("mkfs.erofs", ["-zzstd,level=19", "-Efragments,dedupe", "-C", "1048576", "-T", "0", "-L", "kwroot", "--quiet", OUT, R], { stdio: "inherit" });
+execFileSync("mkfs.erofs", ["--tar=f", "-zzstd,level=19", "-Efragments,dedupe", "-C", "1048576", "-T", "0", "-L", "kwroot", "--quiet", OUT, `${W}/out/rootfs.tar`], { stdio: "inherit" });
 const size = statSync(OUT).size;
 writeFileSync("dist/webrobot.erofs.json", JSON.stringify({
   file: "webrobot.erofs", size, sha256: execFileSync("sha256sum", [OUT]).toString().split(" ")[0],
