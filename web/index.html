@@ -4,56 +4,107 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>WebRobot · 브라우저에서 바로 움직이는 피지컬 AI</title>
+<script type="importmap">
+{ "imports": { "three": "./three/build/three.module.js", "three/addons/": "./three/addons/" } }
+</script>
 <style>
-  :root { color-scheme: dark; --bg:#0d1117; --panel:#161b22; --line:#30363d; --fg:#e6edf3; --dim:#8b949e; --acc:#58a6ff; --ok:#3fb950; --warn:#d29922; }
+  :root { color-scheme: dark; --bg:#0d1117; --panel:#161b22; --panel2:#0b0f14; --line:#30363d; --fg:#e6edf3; --dim:#8b949e; --acc:#58a6ff; --ok:#3fb950; --warn:#d29922; --bad:#f85149; }
   * { box-sizing: border-box; }
-  body { margin:0; font:14px/1.5 system-ui, "Segoe UI", sans-serif; background:var(--bg); color:var(--fg); }
-  header { padding:12px 18px; border-bottom:1px solid var(--line); display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
-  header h1 { font-size:16px; margin:0 12px 0 0; }
+  html, body { height:100%; }
+  body { margin:0; font:14px/1.5 system-ui, "Segoe UI", "Malgun Gothic", sans-serif; background:var(--bg); color:var(--fg); display:flex; flex-direction:column; }
+  header { padding:10px 16px; border-bottom:1px solid var(--line); display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:17px; margin:0 8px 0 0; letter-spacing:.01em; }
+  header h1 span { color:var(--acc); }
+  header .sp { flex:1; }
+  header a { color:var(--dim); font-size:12px; text-decoration:none; } header a:hover { color:var(--fg); }
   button, select { background:var(--panel); color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:6px 12px; font:inherit; cursor:pointer; }
+  button:hover:not(:disabled) { border-color:#8b949e; }
   button:disabled { opacity:.45; cursor:default; }
-  button.primary { border-color:var(--acc); }
-  main { display:grid; grid-template-columns: minmax(320px, 420px) 1fr; gap:14px; padding:14px; height:calc(100vh - 58px); }
-  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px; overflow:hidden; display:flex; flex-direction:column; }
-  h2 { font-size:13px; margin:0 0 8px; color:var(--dim); font-weight:600; letter-spacing:.02em; }
-  #arm { width:100%; height:260px; background:#0b0f14; border-radius:6px; }
-  table { width:100%; border-collapse:collapse; font:12px ui-monospace, Consolas, monospace; margin-top:8px; }
-  td { padding:2px 4px; border-bottom:1px solid #21262d; }
-  td.v { text-align:right; }
-  #stats { font:12px ui-monospace, Consolas, monospace; color:var(--dim); margin-top:8px; white-space:pre-wrap; }
-  #term { flex:1; overflow:auto; background:#010409; border-radius:6px; padding:8px; margin:0; font:12.5px/1.35 ui-monospace, Consolas, monospace; white-space:pre-wrap; word-break:break-all; }
-  #cmd { margin-top:8px; display:flex; gap:6px; }
-  #cmd input { flex:1; background:#010409; color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:6px 8px; font:12.5px ui-monospace, Consolas, monospace; }
+  button.primary { border-color:var(--acc); background:#0d2d5e; }
+  button.go { border-color:var(--ok); background:#0f3d1a; }
+  button.stop { border-color:var(--bad); background:#3d0f0f; }
+  main { flex:1; min-height:0; display:grid; grid-template-columns: minmax(400px, 1.05fr) minmax(460px, 1fr); gap:12px; padding:12px; }
+  .col { display:flex; flex-direction:column; gap:12px; min-height:0; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px 12px; overflow:hidden; display:flex; flex-direction:column; min-height:0; }
+  h2 { font-size:13px; margin:0 0 8px; color:var(--dim); font-weight:600; letter-spacing:.02em; display:flex; gap:8px; align-items:center; }
+  h2 .sp { flex:1; }
   .badge { font-size:12px; padding:2px 8px; border-radius:10px; border:1px solid var(--line); color:var(--dim); }
   .badge.ok { color:var(--ok); border-color:var(--ok); } .badge.warn { color:var(--warn); border-color:var(--warn); }
-  .row { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; }
+
+  /* 3D view */
+  #viewWrap { position:relative; flex:1; min-height:300px; border-radius:6px; overflow:hidden; background:var(--panel2); }
+  #view { position:absolute; inset:0; }
+  #view canvas { display:block; }
+  #viewTools { position:absolute; top:8px; right:8px; display:flex; gap:6px; }
+  #viewTools button { padding:3px 9px; font-size:12px; background:#161b22cc; backdrop-filter:blur(4px); }
+  #viewHint { position:absolute; left:10px; bottom:8px; font-size:11.5px; color:var(--dim); pointer-events:none; text-shadow:0 1px 2px #000; }
+  #tipInfo { position:absolute; left:10px; top:8px; font:12px ui-monospace, Consolas, monospace; color:var(--fg); background:#0b0f14b0; padding:3px 7px; border-radius:5px; pointer-events:none; }
+  #viewFail { position:absolute; inset:0; display:none; align-items:center; justify-content:center; color:var(--dim); text-align:center; padding:20px; }
+
+  /* joints */
+  #joints { width:100%; border-collapse:collapse; font:12px ui-monospace, Consolas, monospace; margin-top:8px; }
+  #joints td { padding:2px 4px; border-bottom:1px solid #21262d; white-space:nowrap; }
+  #joints td.v { text-align:right; width:4.5em; }
+  #joints td.s { width:100%; }
+  #joints input[type=range] { width:100%; accent-color:var(--acc); margin:0; height:16px; }
+  #joints input[type=range]:disabled { opacity:.35; }
+  #jointNote { font-size:11.5px; color:var(--dim); margin-top:4px; }
+  #stats { font:11px ui-monospace, Consolas, monospace; color:var(--dim); margin-top:4px; white-space:pre-wrap; }
+
+  /* lessons */
+  #lessons { flex:1.7; }
+  #progress.compact #pbar, #progress.compact #steps, #progress.compact #pact { display:none; }
+  #progress.compact { padding:4px 10px; } #progress.compact #phint { display:none; }
+  #lessonTabs { display:flex; gap:4px; flex-wrap:wrap; margin-bottom:8px; }
+  #lessonTabs button { padding:3px 9px; font-size:12.5px; border-radius:14px; }
+  #lessonTabs button.on { border-color:var(--acc); background:#0d2d5e; }
+  #lessonTabs button .n { color:var(--acc); font-weight:700; margin-right:4px; }
+  #lessonCard { border:1px solid var(--line); border-radius:6px; padding:8px 10px; background:var(--panel2); margin-bottom:8px; }
+  #lessonCard h3 { margin:0 0 2px; font-size:15px; }
+  #lessonCard p { margin:2px 0; color:#c9d1d9; font-size:13px; }
+  #lessonCard .tags { display:flex; gap:4px; flex-wrap:wrap; margin:4px 0; }
+  #lessonCard .tags span { font-size:11.5px; color:#a5d6ff; border:1px solid #1f6feb66; border-radius:10px; padding:0 7px; }
+  #lessonCard .try { color:var(--warn); }
+  #editorBar { display:flex; gap:6px; align-items:center; margin-bottom:6px; }
+  #editorBar .file { font:12px ui-monospace, Consolas, monospace; color:var(--dim); }
+  #editorBar .sp { flex:1; }
+  #editor { flex:1; min-height:120px; resize:none; width:100%; background:#010409; color:#e6edf3; border:1px solid var(--line); border-radius:6px; padding:8px; font:12.5px/1.45 ui-monospace, Consolas, monospace; tab-size:4; white-space:pre; overflow:auto; }
+  #editor:focus { outline:1px solid var(--acc); }
+
+  /* terminal */
+  #termPanel { flex:1; }
+  #term { flex:1; overflow:auto; background:#010409; border-radius:6px; padding:8px; margin:0; font:12.5px/1.35 ui-monospace, Consolas, monospace; white-space:pre-wrap; word-break:break-all; min-height:80px; }
+  #cmd { margin-top:8px; display:flex; gap:6px; }
+  #cmd input { flex:1; background:#010409; color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:6px 8px; font:12.5px ui-monospace, Consolas, monospace; }
+
   /* first-boot progress */
-  #progress { border:1px solid var(--line); border-radius:6px; padding:10px 12px; margin-bottom:8px; background:#0b0f14; }
+  #progress { border:1px solid var(--line); border-radius:6px; padding:8px 10px; margin-bottom:8px; background:var(--panel2); }
   #progress[hidden] { display:none; }
   #phead { display:flex; justify-content:space-between; gap:12px; align-items:baseline; }
   #ptitle { font-weight:600; }
   #ptotal { color:var(--dim); font:12px ui-monospace, Consolas, monospace; }
-  #pbar { display:flex; gap:3px; margin:8px 0; }
+  #pbar { display:flex; gap:3px; margin:6px 0; }
   #pbar i { flex:1; height:6px; border-radius:3px; background:#21262d; }
   #pbar i.done { background:var(--ok); }
   #pbar i.active { background:linear-gradient(90deg, #1f6feb 0%, #58a6ff 50%, #1f6feb 100%); background-size:200% 100%; animation:slide 1.2s linear infinite; }
-  #pbar i.fail { background:#f85149; }
+  #pbar i.fail { background:var(--bad); }
   @keyframes slide { from { background-position:200% 0; } to { background-position:0 0; } }
-  #steps { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:1fr 1fr; gap:2px 16px; }
-  #steps li { display:flex; gap:6px; align-items:baseline; color:var(--dim); font-size:13px; }
+  #steps { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:1fr 1fr; gap:1px 16px; }
+  #steps li { display:flex; gap:6px; align-items:baseline; color:var(--dim); font-size:12.5px; }
   #steps li .mark { width:1.1em; text-align:center; }
   #steps li .t { margin-left:auto; font:12px ui-monospace, Consolas, monospace; }
   #steps li.active { color:var(--fg); } #steps li.active .mark { color:var(--acc); animation:blink 1s steps(2) infinite; }
-  #steps li.done .mark { color:var(--ok); } #steps li.fail { color:#f85149; }
+  #steps li.done .mark { color:var(--ok); } #steps li.fail { color:var(--bad); }
   @keyframes blink { 50% { opacity:.25; } }
-  #pact { margin-top:8px; color:var(--dim); font:12px ui-monospace, Consolas, monospace; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-height:1.4em; }
+  #pact { margin-top:6px; color:var(--dim); font:12px ui-monospace, Consolas, monospace; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-height:1.4em; }
   #phint { margin-top:2px; color:var(--dim); font-size:12px; }
   @media (prefers-reduced-motion: reduce) { #pbar i.active, #steps li.active .mark { animation:none; } }
+  @media (max-width: 980px) { main { grid-template-columns:1fr; } #viewWrap { min-height:340px; } }
 </style>
 </head>
 <body>
 <header>
-  <h1>WebRobot</h1>
+  <h1>Web<span>Robot</span></h1>
   <select id="source" title="로봇 연결 방식">
     <option value="sim">시뮬레이터 SO-101 (로봇 없음)</option>
     <option value="serial">실제 SO-101 (Web Serial, USB)</option>
@@ -62,31 +113,57 @@
   <select id="baud" title="통신 속도 (기타 장치)" hidden>
     <option>9600</option><option>57600</option><option selected>115200</option><option>230400</option><option>460800</option><option>921600</option><option>1000000</option>
   </select>
-  <button id="boot" class="primary">1. Linux 부팅 + 로봇 연결</button>
-  <button id="check" disabled>2. so101_check.py</button>
-  <button id="wave" disabled>3. wave.py (제어 루프)</button>
-  <button id="lerobot" disabled title="LeRobot SerialMotorsBus로 6개 모터 읽기 (움직이지 않음)">4. LeRobot 읽기</button>
+  <button id="boot" class="primary">▶ Linux 부팅 + 로봇 연결</button>
   <span id="state" class="badge">대기</span>
+  <span class="sp"></span>
+  <a href="https://github.com/ailab-kr/webrobot" target="_blank" rel="noopener">GitHub ↗</a>
 </header>
 <main>
-  <section>
-    <h2>SO-101 (Linux 안의 Python이 /dev/ttyACM0로 움직임)</h2>
-    <svg id="arm" viewBox="-220 -230 440 260"></svg>
-    <table id="joints"></table>
-    <div id="stats"></div>
-  </section>
-  <section>
-    <h2>Debian 13 in unkernel (브라우저 탭 안의 Linux 7.3, aarch64)</h2>
-    <div id="progress" hidden aria-live="polite">
-      <div id="phead"><span id="ptitle">준비 중</span><span id="ptotal"></span></div>
-      <div id="pbar"></div>
-      <ol id="steps"></ol>
-      <div id="pact"></div>
-      <div id="phint"></div>
-    </div>
-    <pre id="term"></pre>
-    <form id="cmd"><input id="line" placeholder="리눅스 명령 (예: ls -l /dev/ttyACM0; python3 /work/so101_check.py)" autocomplete="off" disabled><button disabled>실행</button></form>
-  </section>
+  <div class="col">
+    <section style="flex:1">
+      <h2>SO-101 · 3D <span class="sp"></span><span id="source3d" class="badge">시뮬레이터</span></h2>
+      <div id="viewWrap">
+        <div id="view"></div>
+        <div id="tipInfo">끝점 —</div>
+        <div id="viewTools">
+          <button id="clearTrail" title="끝점 궤적 지우기">궤적 지우기</button>
+          <button id="resetScene" title="물체를 처음 자리로">⟲ 물체</button>
+          <button id="resetCam" title="시점 초기화">⌖ 시점</button>
+        </div>
+        <div id="viewHint">드래그: 회전 · 휠: 확대 · 우클릭 드래그: 이동</div>
+        <div id="viewFail">이 브라우저에서 3D(WebGL)를 쓸 수 없습니다. 아래 표로 관절 값을 확인하세요.</div>
+      </div>
+      <table id="joints"></table>
+      <div id="jointNote">토크가 꺼져 있을 때 슬라이더로 시뮬레이터 팔을 손으로 움직이듯 옮길 수 있습니다.</div>
+      <div id="stats"></div>
+    </section>
+  </div>
+  <div class="col">
+    <section id="lessons">
+      <h2>단계별 실습 <span class="sp"></span><span style="font-weight:400">Python 코드는 브라우저 안의 Linux에서 실행됩니다</span></h2>
+      <div id="lessonTabs"></div>
+      <div id="lessonCard"></div>
+      <div id="editorBar">
+        <button id="runLesson" class="go" disabled>▶ 실행</button>
+        <button id="stopLesson" class="stop" disabled>■ 정지</button>
+        <button id="resetLesson" title="원래 코드로 되돌리기">↺ 원래 코드</button>
+        <span class="sp"></span><span class="file" id="lessonFile"></span>
+      </div>
+      <textarea id="editor" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+    </section>
+    <section id="termPanel">
+      <h2>터미널 · Debian 13 in unkernel (브라우저 탭 안의 Linux 7.3, aarch64)</h2>
+      <div id="progress" hidden aria-live="polite">
+        <div id="phead"><span id="ptitle">준비 중</span><span id="ptotal"></span></div>
+        <div id="pbar"></div>
+        <ol id="steps"></ol>
+        <div id="pact"></div>
+        <div id="phint"></div>
+      </div>
+      <pre id="term"></pre>
+      <form id="cmd"><input id="line" placeholder="리눅스 명령 (예: ls /work/lessons; python3 --version)" autocomplete="off" disabled><button disabled>실행</button></form>
+    </section>
+  </div>
 </main>
 <script type="module" src="web/app.mjs"></script>
 </body>

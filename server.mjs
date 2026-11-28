@@ -27,6 +27,8 @@ createServer(async (req, res) => {
     const p = decodeURIComponent(url.pathname);
     if (p === "/") file = join(ROOT, "web/index.html");
     else if (p.startsWith("/unkernel/")) file = join(ROOT, "node_modules/unkernel/dist", normalize(p.slice(10)));
+    else if (p.startsWith("/three/build/")) file = join(ROOT, "node_modules/three/build", normalize(p.slice(13)));
+    else if (p.startsWith("/three/addons/")) file = join(ROOT, "node_modules/three/examples/jsm", normalize(p.slice(14)));
     else if (p === "/distros/webrobot.erofs") file = join(ROOT, "dist/webrobot.erofs");   // npm run build:image
     else if (/^\/distros\/(alpine|debian)\.erofs$/.test(p)) file = await distroPath(p.match(/(alpine|debian)/)[1]);
     else if (/^\/(src|guest|web)\//.test(p)) file = join(ROOT, normalize(p));
