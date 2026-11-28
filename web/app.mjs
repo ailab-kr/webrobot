@@ -6,7 +6,7 @@ import { SimSerialPort, SO101_JOINTS } from "../src/so101-sim.mjs";
 import { startSerialBridge, GUEST_SETUP } from "../src/bridge.mjs";
 import { FrameParser, INST, STS } from "../src/feetech.mjs";
 import { LESSONS } from "./lessons.mjs";
-import { Workspace, LESSON_FILES } from "./workspace.mjs";
+import { Workspace, LESSON_FILES, HELPERS } from "./workspace.mjs";
 
 // Paths relative to this module, so the page works from any directory (a dev server, GitHub Pages, a USB stick).
 const here = (p) => new URL(p, import.meta.url).href;
@@ -148,7 +148,7 @@ const toDeg = (steps) => ((steps - 2048) / 4096) * 360;
 let view = null;
 import("./arm3d.mjs").then(({ createArm3D }) => { view = createArm3D($("view")); window.webrobotView = view; })
   .catch((e) => { $("viewFail").style.display = "flex"; console.error("3D view:", e); });
-$("clearTrail").onclick = () => view?.clearTrail();
+$("clearTrail").onclick = () => { view?.clearTrail(); view?.clearCloud(); };
 $("resetScene").onclick = () => view?.resetScene();
 $("resetCam").onclick = () => view?.resetCamera();
 
@@ -229,12 +229,14 @@ function renderExplorer() {
     const dirty = ws.edited(p) ? '<i class="dot" title="수정함"></i>' : "";
     const acts = p.startsWith("my/")
       ? `<span class="acts"><button data-act="rename" title="이름 바꾸기">✎</button><button data-act="download" title="내려받기">⬇</button><button data-act="delete" title="삭제">🗑</button></span>` : "";
-    const label = l ? `${esc(l.title)}<small>${esc(name)}</small>` : p === "lessons/so101.py" ? `도우미 라이브러리<small>so101.py</small>` : esc(name);
+    const helper = p.startsWith("lessons/") && HELPERS[name];
+    const label = l ? `${esc(l.title)}<small>${esc(name)}</small>` : helper ? `${helper}<small>${esc(name)}</small>` : esc(name);
     return `<div class="file${p === ws.active ? " active" : ""}${done.has(p) ? " done" : ""}" role="treeitem" tabindex="0" data-path="${esc(p)}">` +
       `<span class="n">${k || (p.startsWith("my/") ? "📄" : "⚙")}</span><span class="t">${label}</span>${dirty}${acts}</div>`;
   };
   $("files").innerHTML = `<div class="group">📘 레슨 (${done.size}/${LESSONS.length} 완료)</div>` +
-    ws.lessons().filter((p) => p !== "lessons/so101.py").map(item).join("") + item("lessons/so101.py") +
+    ws.lessons().filter((p) => !HELPERS[p.split("/")[1]]).map(item).join("") +
+    Object.keys(HELPERS).map((f) => item(`lessons/${f}`)).join("") +
     `<div class="group">📁 내 파일</div>` + (ws.myFiles().map(item).join("") || `<div class="file" style="color:var(--dim);cursor:default">＋ 새 파일로 시작하세요</div>`);
   for (const el of $("files").querySelectorAll(".file[data-path]")) {
     el.onclick = (e) => {
@@ -424,7 +426,7 @@ async function runFile() {
   if (l?.needs === "lerobot" && !hasLeRobot) return say("이 레슨은 WebRobot 이미지(LeRobot 포함)에서만 실행됩니다.");
   if (real && (l ? l.moves : true) && !confirm("실제 로봇팔이 움직일 수 있습니다. 각 관절은 시작 자세에서 최대 ±25°까지만, 절반 속도로 움직이고 끝나면 처음 자세로 돌아가 힘을 풉니다.\n\n팔 주변을 비웠나요?")) return;
   editor?.clearError();
-  view?.clearTrail(); view?.setTrailMode("fade");     // each run draws its own path
+  view?.clearTrail(); view?.clearCloud(); view?.setTrailMode("fade");     // each run draws its own path
   const [dir, name] = p.split("/");
   const sync = ws.syncScript();
   // exec: python replaces the shell, so ■ 정지 (SIGINT) reaches it and `with Arm()` still parks the arm
@@ -432,12 +434,22 @@ async function runFile() {
   const end = await runExclusive(`${sync} && cd ~/ws/${dir} && exec env PYTHONPATH=$HOME/ws/lessons WEBROBOT_REAL=${real ? 1 : 0} python3 -u ${name}`, {
     label: `python3 ${p}${ws.edited(p) ? "   (수정한 코드)" : ""}`,
     onLine: (line) => {
-      // so101.view(): "@@view clear | reset | trail rainbow|fade" steers the 3D view; not shown in the terminal
-      const v = line.match(/^@@view (\w+)(?: (\w+))?/);
+      // so101.view(): "@@view clear | reset | trail rainbow|fade|off | cloud VOX X0 Y0 Z0 BASE64 | cloud off" steers
+      // the 3D view; not shown in the terminal
+      const v = line.match(/^@@view (\w+)(?: (.*))?/);
       if (v) {
+        const arg = (v[2] || "").trim();
         if (v[1] === "clear") view?.clearTrail();
         else if (v[1] === "reset") view?.resetScene();
-        else if (v[1] === "trail") view?.setTrailMode(v[2]);
+        else if (v[1] === "trail") view?.setTrailMode(arg);
+        else if (v[1] === "cloud") {
+          const [vox, x0, y0, z0, data] = arg.split(" ");
+          if (!data) view?.clearCloud();
+          else {
+            const b = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+            view?.setCloud({ vox: +vox, origin: [+x0, +y0, +z0], voxels: b });
+          }
+        }
         return false;
       }
       const m = line.match(TRACE); if (m && ws.exists(m[1])) errAt = { path: m[1], line: Number(m[2]) };
@@ -532,9 +544,12 @@ async function doBoot() {
       disks: [{ kind: "data", template: "bundled" }],   // persistent (IndexedDB): the user's files and installs stay
       mounts: { "/work": files },
       memoryMiB: 1024,
+      // the browser's WebGPU as a Vulkan device in the guest (lesson 10); nothing loads until a Vulkan program starts
+      ...(navigator.gpu ? { vk: true } : {}),
     });
     say(`${prebuilt ? "WebRobot 이미지(Debian 13 + Python + LeRobot)" : "Debian"} 부팅 ${Math.round(performance.now() - t0)} ms` +
-      (useNet ? " · 네트워크 켜짐" : " · 네트워크 없음(필요 없음)"));
+      (useNet ? " · 네트워크 켜짐" : " · 네트워크 없음(필요 없음)") +
+      (navigator.gpu ? " · WebGPU 있음 (리눅스에서 Vulkan GPU로 보임)" : " · 이 브라우저는 WebGPU 없음"));
     vm = kernel;
 
     state(prebuilt ? "패키지 확인 중" : "패키지 준비 중", "warn");

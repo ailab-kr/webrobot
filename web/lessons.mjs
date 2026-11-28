@@ -64,4 +64,11 @@ export const LESSONS = [
     try: "BPM을 160으로, petals를 7로 바꿔 보세요. ACT 6을 직접 만들어 쇼에 넣어 보세요.",
     moves: true,
   },
+  {
+    file: "10_gpu_workspace.py", title: "GPU로 계산하기", short: "GPU · 병렬 계산",
+    goal: "로봇 손끝이 닿을 수 있는 공간을 1,258만 개 자세로 계산합니다. 같은 계산을 순수 Python, numpy, GPU로 해서 속도를 비교하고, 결과를 3D 점구름으로 봅니다. GPU는 이 컴퓨터의 그래픽 칩입니다. 브라우저의 WebGPU를 통해 리눅스에서 Vulkan 장치로 보입니다.",
+    tags: ["GPU", "병렬 계산", "셰이더(GLSL)", "WebGPU · Vulkan", "numpy", "작업 공간"],
+    try: "VOX를 1.0으로 줄이거나 RANGES의 단계 수를 두 배로 늘려 보세요. 세 방법의 시간 차이가 어떻게 변하나요? 레슨 끝의 도전 과제(numpy를 빠르게)도 해 보세요.",
+    moves: false,
+  },
 ];

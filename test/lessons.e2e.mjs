@@ -39,9 +39,11 @@ const LESSONS = [
   ["07_teach_replay.py", /녹화 끝/],
   ["08_lerobot.py", /LEROBOT_OK sync_read 20\/20/],
   ["09_robot_show.py", /T H E {4}E N D[\s\S]*공연 시간/],
+  // Node has no WebGPU: the lesson says so and still computes (numpy) and draws the cloud. The GPU: test/web.e2e.mjs
+  ["10_gpu_workspace.py", /WebGPU가 없어[\s\S]*리터의 공간[\s\S]*@@view cloud 2 -38 -38 -2 [A-Za-z0-9+/]{1000}/],
 ];
 for (const [file, want] of LESSONS) {
-  if (file === "08_lerobot.py" && !IMAGE) { console.log("skip 08 (no prebuilt image)"); continue; }
+  if (["08_lerobot.py", "10_gpu_workspace.py"].includes(file) && !IMAGE) { console.log(`skip ${file} (no prebuilt image)`); continue; }
   const t0 = performance.now();
   const r = await py(`python3 -u /work/lessons/${file}`);
   const s = ((performance.now() - t0) / 1000).toFixed(1);

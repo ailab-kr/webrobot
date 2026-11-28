@@ -1,5 +1,5 @@
 // The prebuilt image (npm run build:image): boots with no network, needs no install, and LeRobot's own
-// FeetechMotorsBus reads the simulated SO-101 through the serial bridge.
+// SerialMotorsBus reads the simulated SO-101 through the serial bridge; sudo and the GPU tools are in place.
 import { existsSync } from "node:fs";
 import { bootDebian, prepareGuest } from "../src/node-vm.mjs";
 import { startSerialBridge } from "../src/bridge.mjs";
@@ -21,5 +21,8 @@ const r = await vm.exec("sh", ["-c", "cd /tmp && python3 /work/lerobot_bus.py /d
 console.log(r.stdout.trim());
 const m = r.stdout.match(/LEROBOT_OK sync_read (\d+)\/30/);
 if (!m || Number(m[1]) < 28) fail("LeRobot's bus did not read the arm");
-console.log(`PASS: offline image, setup check ${Math.round(setupMs)} ms, LeRobot SerialMotorsBus ${m[1]}/30`);
+// owners and modes survived the build: sudo is setuid root, /tmp is sticky; the GPU tools are there
+const p = await vm.exec("sh", ["-c", "sudo -n true && echo SUDO_OK; stat -c %a /tmp; command -v gpu_run && command -v glslangValidator"], { user: "user" });
+if (!/SUDO_OK\n1777\n\/usr\/local\/bin\/gpu_run\n\/usr\/bin\/glslangValidator/.test(p.stdout)) fail(`owners, modes or GPU tools:\n${p.stdout}${p.stderr}`);
+console.log(`PASS: offline image, setup check ${Math.round(setupMs)} ms, LeRobot SerialMotorsBus ${m[1]}/30, sudo and GPU tools ok`);
 process.exit(0);

@@ -196,6 +196,32 @@ export function createArm3D(container) {
   }
   function clearTrail() { trailN = 0; hue0 = 0; lastTip.set(Infinity, 0, 0); trailGeo.setDrawRange(0, 0); dirty = true; }
 
+  // ---- a point cloud of voxels (lesson 10: where the tip can reach), coloured blue -> yellow by a 0..255 level ----
+  let cloud = null;
+  const cLow = new THREE.Color(0x1f4fff), cMid = new THREE.Color(0xff3d7f), cHigh = new THREE.Color(0xffe14d);
+  function clearCloud() {
+    if (!cloud) return;
+    scene.remove(cloud); cloud.geometry.dispose(); cloud.material.dispose(); cloud = null; dirty = true;
+  }
+  /** voxels: bytes ix, iy, iz, level per voxel; a voxel's centre is origin + (i + 0.5) * vox, robot coordinates. */
+  function setCloud({ vox, origin, voxels }) {
+    clearCloud();
+    const n = Math.floor(voxels.length / 4), pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
+    for (let k = 0; k < n; k++) {
+      const [ix, iy, iz, level] = voxels.subarray(k * 4, k * 4 + 4), s = level / 255;
+      const p = robot(origin[0] + (ix + 0.5) * vox, origin[1] + (iy + 0.5) * vox, origin[2] + (iz + 0.5) * vox);
+      pos.set([p.x, p.y, p.z], k * 3);
+      if (s < 0.5) cTmp.copy(cLow).lerp(cMid, s * 2); else cTmp.copy(cMid).lerp(cHigh, s * 2 - 1);
+      col.set([cTmp.r, cTmp.g, cTmp.b], k * 3);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    cloud = new THREE.Points(geo, new THREE.PointsMaterial({ size: vox * 0.6, vertexColors: true }));
+    scene.add(cloud);
+    dirty = true;
+  }
+
   // ---- pose: target (from the bus) and shown (eased toward it) ----
   const target = [0, 0, 0, 0, 0, 0], shown = [0, 0, 0, 0, 0, 0];
   function apply(q) {
@@ -277,13 +303,13 @@ export function createArm3D(container) {
   return {
     /** The six joint angles in degrees (shoulder_pan .. gripper). */
     setJoints(deg) { for (let i = 0; i < 6; i++) target[i] = deg[i]; },
-    clearTrail, resetScene, resetCamera,
+    clearTrail, resetScene, resetCamera, setCloud, clearCloud,
     /** "fade" (blue, older points darker), "rainbow" (each new point its own hue), or "off" (no new points). */
     setTrailMode(mode) { trailMode = ["rainbow", "off"].includes(mode) ? mode : "fade"; },
     /** The gripper tip in robot coordinates (cm), and the cube: for the page and the tests. */
     get state() {
       return {
-        tip: { x: tipWorld.x, y: -tipWorld.z, z: tipWorld.y }, trail: trailN,
+        tip: { x: tipWorld.x, y: -tipWorld.z, z: tipWorld.y }, trail: trailN, cloud: cloud ? cloud.geometry.attributes.position.count : 0,
         cube: { x: cube.getWorldPosition(v).x, y: -v.z, z: v.y, held: cubeState.held, onTarget: cubeState.onTarget },
       };
     },

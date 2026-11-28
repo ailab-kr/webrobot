@@ -52,12 +52,34 @@ shows the arm, the gripper tip's path, and a cube to pick up.
 | 7 | Teach and replay | demonstrations as data: how LeRobot collects datasets for imitation learning |
 | 8 | LeRobot | the same arm through LeRobot's `SerialMotorsBus` |
 | 9 | The robot show | all of it in five acts: keyframes, a dance from sine waves, a rainbow spiral and flower drawn with IK, a cube trick, a bow. `view()` steers the 3D view from Python |
+| 10 | Compute on the GPU | where the tip can reach: 12.6 million poses through forward kinematics, in plain Python, numpy and a GLSL shader on the GPU; the result as a 3D point cloud |
 
 The lessons share [`so101.py`](guest/lessons/so101.py): degrees instead of servo steps, smooth moves, and `ik()`
 / `fk()` with the same geometry the 3D view is drawn with. With the simulator and torque off, the joint sliders
 move the arm the way a hand moves a real one. **■ Stop** interrupts a lesson; the arm still returns to where it
 started and torque is released. On a real arm, moving lessons ask first and keep each joint within ±25° of its
 starting pose at half speed, since the simulator's angles are not a real arm's calibration.
+
+### The GPU (lesson 10)
+
+When the browser has WebGPU, the page boots Linux with unkernel's `vk` option: the guest gets a Vulkan 1.2
+device, `kwvk (WebGPU)`, whose calls run on the page's WebGPU device (SPIR-V shaders are translated to WGSL). So
+ordinary Linux GPU tools work in the tab. The image has the Vulkan loader, `glslangValidator`, and `gpu_run`
+([`guest/tools/gpu_run.c`](guest/tools/gpu_run.c)), a small Vulkan program that runs one compute shader over
+storage buffers. [`gpu.py`](guest/lessons/gpu.py) wraps it for Python: GLSL source and numpy arrays in, numpy arrays
+out. Nothing GPU-related loads until a Vulkan program starts.
+
+Lesson 10's 12.6 million poses, measured:
+
+| Browser, GPU | plain Python (estimated) | numpy | GPU, whole call | of it, the shader |
+|---|---|---|---|---|
+| Chrome 158 on Windows, AMD Radeon 780M (integrated) | 291 s | 5.8 s | 0.07–0.11 s | 13 ms |
+| headless Chromium, SwiftShader (WebGPU on the CPU) | 288 s | 5.8 s | 0.15 s | 85 ms |
+
+The shader's voxel counts agree with numpy's (99.98–100% of the voxels; the rest are poses on a voxel boundary,
+where float precision differs). Compiling the shader takes about 1.4 s the first time and is cached after that. The
+GPU's whole call is mostly starting `gpu_run` in the emulated Linux; the shader itself is a small part. Without
+WebGPU the lesson says so and uses numpy only.
 
 ## What works (2026-11-28)
 
@@ -72,6 +94,8 @@ starting pose at half speed, since the simulator's angles are not a real arm's c
 | Served like a static host (no COOP/COEP headers, as on GitHub Pages) | `NO_COI=1 npm run test:web` | all of the above passes |
 | The eight lessons against the simulator; `ik()` and `fk()` agree | `npm run test:lessons` | all run to the end; worst IK/FK error 1e-14 cm |
 | The page's 3D view and lessons (headless Chromium) | `npm run test:web` | edited code runs; a double click runs once; sliders move the arm; the heart is drawn; the cube lands on the pad; ■ Stop parks the arm and releases torque |
+| The GPU from Linux: WebGPU as Vulkan (2026-11-29) | `npm run test:web` (SwiftShader); Chrome on Windows with an AMD Radeon 780M | `vulkaninfo` shows `kwvk (WebGPU)`; lesson 10's shader matches numpy and is 40–80× faster than it |
+| The image's file owners and modes (2026-11-29) | `test/image.e2e.mjs` | `sudo` works for the user (the earlier image, unpacked on a Windows drive, had lost them) |
 
 Raw round trip through the bridge: a ping takes 1.5 ms at the median and 3.2 ms at p99. A 6-servo sync read takes
 2.4 ms and 4.3 ms. The loop rate is limited by Python running on unkernel's emulated aarch64 CPU, not by the bridge.
@@ -83,7 +107,7 @@ need Node ≥ 24 and Linux, macOS or WSL2:
 
 ```sh
 npm install
-npm run build:image            # dist/webrobot.erofs (about 15 minutes; needs root and mkfs.erofs)
+npm run build:image            # dist/webrobot.erofs (about 15 minutes; needs mkfs.erofs 1.7 or later)
 npm start                      # http://localhost:8090/
 ```
 
@@ -170,6 +194,9 @@ GitHub release named in that workflow, and the workflow checks its SHA-256.
 - **Loop rate.** 23 Hz in the browser and 35 Hz in Node, against the 30 Hz or more that teleoperation wants.
   Several guest CPUs, or a compiled helper for the bus loop, may close the gap.
 - **Browsers.** Only headless Chromium 159 was tested. Web Serial exists only in Chrome and Edge.
+- **The GPU on other machines.** Checked on one integrated AMD GPU (Windows, Chrome 158) and on SwiftShader.
+  WebGPU is on by default in Chrome and Edge on Windows, macOS and ChromeOS; on Linux it may need a flag, and some
+  old GPUs are blocklisted (`chrome://gpu` tells).
 - **unkernel itself** is v0.2.0 (2026-11-27) and experimental. The version is pinned in `package.json`.
 
 ## Licence
