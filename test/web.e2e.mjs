@@ -34,9 +34,12 @@ try {
   log(`boot + setup + bridge: ${((Date.now() - t0) / 1000).toFixed(1)} s, state "${st}"`);
   expect(st === "준비 완료", "page reached the ready state");
 
-  await page.click("#check");
+  // a double click must start one program only: two on one serial line read each other's replies
+  await page.evaluate(() => { const b = document.getElementById("check"); b.click(); b.click(); });
   await page.waitForFunction(() => /sync_read_ok/.test(document.getElementById("term").textContent), null, { timeout: 120_000 });
+  await page.waitForFunction(() => !document.getElementById("check").disabled, null, { timeout: 30_000 });
   const term1 = await page.textContent("#term");
+  expect((term1.match(/\$ python3 \/work\/so101_check\.py/g) || []).length === 1, "a double click runs so101_check.py once");
   const json = JSON.parse(term1.match(/\{"port".*\}/)[0]);
   log(`so101_check.py: ${JSON.stringify(json)}`);
   expect(Object.keys(json.found).length === 6 && JSON.stringify(json.after) === JSON.stringify(json.goals), "six servos found and moved to their goals");
