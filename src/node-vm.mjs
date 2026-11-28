@@ -4,7 +4,8 @@ import { createKernel, fetchDistro, directBackend, nodeFs } from "unkernel";
 import { bundledBoot, bundledKernelUrl, createImageFromKwsparse, openDisk } from "unkernel/node";
 import { GUEST_SETUP } from "./bridge.mjs";
 
-export async function bootDebian({ work = "work", memoryMiB = 1024, mounts = {}, log = console.log } = {}) {
+// image: a path to a prebuilt image (dist/webrobot.erofs) instead of unkernel's Debian; net: false boots offline.
+export async function bootDebian({ work = "work", memoryMiB = 1024, mounts = {}, log = console.log, image, net = true } = {}) {
   mkdirSync(work, { recursive: true });
   const dataImg = `${work}/data.img`;
   if (!existsSync(dataImg)) {
@@ -14,9 +15,9 @@ export async function bootDebian({ work = "work", memoryMiB = 1024, mounts = {},
   }
   const t0 = performance.now();
   const vm = await createKernel({
-    distro: await fetchDistro("debian"),
+    distro: image ?? await fetchDistro("debian"),
     disks: [await openDisk(dataImg)],
-    net: directBackend(),
+    ...(net ? { net: directBackend() } : {}),
     memoryMiB,
     mounts: Object.fromEntries(Object.entries(mounts).map(([k, dir]) => [k, nodeFs(dir)])),
   });

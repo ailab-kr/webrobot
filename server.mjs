@@ -27,6 +27,7 @@ createServer(async (req, res) => {
     const p = decodeURIComponent(url.pathname);
     if (p === "/") file = join(ROOT, "web/index.html");
     else if (p.startsWith("/unkernel/")) file = join(ROOT, "node_modules/unkernel/dist", normalize(p.slice(10)));
+    else if (p === "/distros/webrobot.erofs") file = join(ROOT, "dist/webrobot.erofs");   // npm run build:image
     else if (/^\/distros\/(alpine|debian)\.erofs$/.test(p)) file = await distroPath(p.match(/(alpine|debian)/)[1]);
     else if (/^\/(src|guest|web)\//.test(p)) file = join(ROOT, normalize(p));
     else return send(res, 404, "not found");
@@ -37,9 +38,12 @@ createServer(async (req, res) => {
   try { st = statSync(file); } catch { return send(res, 404, "not found"); }
   const headers = {
     "content-type": TYPES[extname(file)] || "application/octet-stream",
-    "cross-origin-opener-policy": "same-origin",
-    "cross-origin-embedder-policy": "require-corp",
-    "cross-origin-resource-policy": "same-origin",
+    // NO_COI=1 serves like a static host (GitHub Pages), which cannot send these
+    ...(process.env.NO_COI ? {} : {
+      "cross-origin-opener-policy": "same-origin",
+      "cross-origin-embedder-policy": "require-corp",
+      "cross-origin-resource-policy": "same-origin",
+    }),
     "accept-ranges": "bytes",
     "cache-control": "no-cache",
     "etag": `"${st.size}-${st.mtimeMs}"`,

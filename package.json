@@ -14,7 +14,9 @@
     "test": "node --test test/sim.test.mjs",
     "test:bridge": "node test/bridge.e2e.mjs",
     "test:safety": "node test/wave.safety.e2e.mjs",
-    "test:web": "node test/web.e2e.mjs"
+    "test:web": "node test/web.e2e.mjs",
+    "test:image": "node test/image.e2e.mjs",
+    "build:image": "node tools/build-image.mjs"
   },
   "dependencies": {
     "unkernel": "0.2.0-261127-3b71fa5"

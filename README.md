@@ -24,11 +24,16 @@ SO-101 ─USB─▶ Chrome (Web Serial) ─▶ bridge (JS) ─▶ vsock ─▶ s
 > model): in Node, and in headless Chromium with the real page. It has **not been run with a physical arm** yet,
 > and Web Serial needs a person to pick the device. See [Not verified yet](#not-verified-yet).
 
+**Try it: <https://ailab-kr.github.io/webrobot/>** in Chrome or Edge. Pick the simulator if no arm is plugged in.
+
 ## Why
 
 The hard part of a physical-AI class is the environment, not the robot. Students have to install Linux, get USB
 serial working, then install Python and the robot software. With this project they open a web page, and the same
 Linux commands and the same LeRobot code run in the tab.
+
+It is not only for robot arms. Any USB serial device (an Arduino, an ESP32, a drone's flight controller) can be
+picked in the page; it becomes `/dev/ttyACM0` in Linux at the chosen speed, for Python and Linux tools to use.
 
 ## What works (2026-11-28)
 
@@ -37,34 +42,49 @@ Linux commands and the same LeRobot code run in the tab.
 | Feetech protocol and a simulated SO-101 (6 × STS3215) | `npm test` | packets match the Feetech reference; 6-servo sync read at 764 Hz without Linux |
 | Debian in unkernel, packages installed with apt and pip | Node | python3 3.13, pyserial 3.5, socat, feetech-servo-sdk; the second boot is ready in about 1 s (persistent data disk) |
 | Serial bridge: Web Serial-shaped port ⇄ vsock ⇄ `/dev/ttyACM0` | `npm run test:bridge` | 6/6 servos found, all moved to their goals, 100/100 sync reads at 35 Hz |
-| The page in a real browser (headless Chromium) | `npm run test:web` | boots, installs, bridges, and runs both programs. The control loop (`wave.py`) ran at 23 Hz with no misses. The arm drawing follows the guest's program. |
+| The page in a real browser (headless Chromium) | `npm run test:web` | boots, bridges, and runs the programs. The control loop (`wave.py`) ran at 23 Hz with no misses. The arm drawing follows the guest's program. |
+| Prebuilt image: Python, pyserial, socat, the Feetech SDK and LeRobot 0.7's motor layer installed | `npm run test:image` | boots with **no network**; first visit ready in about 5 s (was about 2 minutes) |
+| LeRobot's own `SerialMotorsBus` (what its SO-101 follower uses), through the bridge | `npm run test:image`, button 4 | handshake with 6 motors, 20/20 sync reads at about 300 Hz |
+| Served like a static host (no COOP/COEP headers, as on GitHub Pages) | `NO_COI=1 npm run test:web` | all of the above passes |
 
 Raw round trip through the bridge: a ping takes 1.5 ms at the median and 3.2 ms at p99. A 6-servo sync read takes
 2.4 ms and 4.3 ms. The loop rate is limited by Python running on unkernel's emulated aarch64 CPU, not by the bridge.
 
 ## Run it
 
-You need Node ≥ 24 and Linux, macOS or WSL2.
+Online: open <https://ailab-kr.github.io/webrobot/> in Chrome or Edge. Locally, or on a school's own server, you
+need Node ≥ 24 and Linux, macOS or WSL2:
 
 ```sh
 npm install
-npm start                      # http://localhost:8090/  (open it on localhost: the default Wisp proxy allows only that)
+npm run build:image            # dist/webrobot.erofs (about 15 minutes; needs root and mkfs.erofs)
+npm start                      # http://localhost:8090/
 ```
 
+Without `dist/webrobot.erofs` the page boots plain Debian and installs the packages over the network on the first
+visit (about 2 minutes, through unkernel's default Wisp proxy, which accepts pages on localhost only). Web Serial
+needs an `https://` address or `localhost`.
+
 In Chrome or Edge:
-1. Pick **simulator** or **real SO-101 (Web Serial)**.
-2. Press **1** and wait. The first boot installs the packages, which takes about 2 minutes; later boots reuse
-   them from IndexedDB.
-3. Press **2** (`so101_check.py`) or **3** (`wave.py`).
+1. Pick **simulator**, **real SO-101 (Web Serial)**, or **another USB serial device** and its speed.
+2. Press **1** and wait about 5 seconds.
+3. Press **2** (`so101_check.py`), **3** (`wave.py`) or **4** (LeRobot's motor bus, read-only).
 4. Or type any Linux command, for example `ls -l /dev/ttyACM0`.
+
+Page options: `?net` gives the guest the network (for `pip install`), `?wisp=wss://…` picks the Wisp proxy,
+`?debian` boots plain Debian.
 
 Tests:
 
 ```sh
 npm test                       # protocol and simulator
 npm run test:bridge            # Debian in unkernel (Node) + bridge + simulator
+npm run test:image             # the prebuilt image, offline, with LeRobot's SerialMotorsBus
 npx playwright install --with-deps chromium && npm run test:web   # the page in headless Chromium
 ```
+
+GitHub Pages is published by `.github/workflows/pages.yml`. The image is not kept in git: it is uploaded to the
+GitHub release named in that workflow, and the workflow checks its SHA-256.
 
 ## How it works
 
@@ -84,6 +104,8 @@ npx playwright install --with-deps chromium && npm run test:web   # the page in 
 - **`src/bus-client.mjs`:** a Feetech client in JavaScript, for direct control without Linux and for the tests.
 - **`guest/`:** the programs that run inside Linux. `so101_check.py` finds the servos, moves them and measures
   the loop rate. `wave.py` runs a read-and-write control loop.
+- **`tools/build-image.mjs`:** builds the prebuilt image. It boots unkernel's Debian under Node, installs
+  everything, copies the root file system out and packs it as erofs, like unkernel's own images.
 - **`server.mjs`:** a dependency-free dev server. It serves pages cross-origin isolated, supports Range requests
   for the distro image, and serves the unkernel SDK.
 
@@ -98,9 +120,10 @@ npx playwright install --with-deps chromium && npm run test:web   # the page in 
     starting pose and torque is released. If the six joints cannot be read first, nothing is written.
   - Not covered: the simulator ignores the acceleration register, so the acceleration limit itself is untested;
     a commanded goal inside the servo's limits can still hit the table or the arm itself.
-- **LeRobot itself.** So far only its Feetech SDK has run, the same calls `FeetechMotorsBus` makes. The `lerobot`
-  package pulls in PyTorch. Installing it in unkernel, and how slow it would be on the emulated CPU, is untested.
-  The plan is to keep training and policy inference off the tab, on a classroom server.
+- **The rest of LeRobot.** Its motor layer runs (`lerobot` 0.7.0 installed without its dependencies, plus
+  rustypot, draccus, huggingface_hub and numpy). PyTorch is not in the image, so policies, dataset recording and
+  the `lerobot-*` commands that import it do not run yet. The plan is to keep training and policy inference off
+  the tab, on a classroom server.
 - **Loop rate.** 23 Hz in the browser and 35 Hz in Node, against the 30 Hz or more that teleoperation wants.
   Several guest CPUs, or a compiled helper for the bus loop, may close the gap.
 - **Browsers.** Only headless Chromium 159 was tested. Web Serial exists only in Chrome and Edge.
@@ -108,5 +131,5 @@ npx playwright install --with-deps chromium && npm run test:web   # the page in 
 
 ## Licence
 
-MIT for this project's code. unkernel is GPL-2.0 (kernel) and MIT (SDK); Debian, Python, pyserial and the Feetech
-SDK keep their own licences.
+MIT for this project's code. unkernel is GPL-2.0 (kernel) and MIT (SDK); Debian, Python, pyserial, the Feetech
+SDK, LeRobot and the other packages in the prebuilt image keep their own licences.

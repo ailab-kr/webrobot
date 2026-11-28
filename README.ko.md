@@ -17,9 +17,13 @@ SO-101 ─USB─▶ Chrome(Web Serial) ─▶ 브리지(JS) ─▶ vsock ─▶ 
 
 > **상태: 시제품.** 아래 결과는 모두 Feetech 통신을 바이트 단위까지 흉내 내는 **SO-101 시뮬레이터**로 확인했습니다. Node와 헤드리스 Chromium(실제 페이지) 양쪽에서 돌렸습니다. **실제 로봇팔로는 아직 돌려 보지 않았고**, Web Serial은 사람이 장치를 골라야 합니다. [아직 확인하지 않은 것](#아직-확인하지-않은-것)을 먼저 읽어 주세요.
 
+**바로 써 보기: <https://ailab-kr.github.io/webrobot/>** (크롬·엣지). 로봇팔이 없으면 시뮬레이터를 고르세요.
+
 ## 왜 만드나
 
 피지컬 AI 수업에서 가장 어려운 것은 로봇이 아니라 환경 구축입니다. 학생마다 리눅스를 설치하고, USB 시리얼을 잡고, Python과 로봇 소프트웨어를 깔아야 합니다. WebRobot을 쓰면 웹 페이지 하나만 열면 됩니다. 같은 리눅스 명령과 같은 LeRobot 코드가 탭 안에서 돌아갑니다.
+
+로봇팔 전용도 아닙니다. 아두이노, ESP32, 드론 비행 컨트롤러 같은 USB 시리얼 장치도 페이지에서 고를 수 있습니다. 고른 통신 속도로 리눅스의 `/dev/ttyACM0`가 되어, Python과 리눅스 도구로 바로 다룰 수 있습니다.
 
 ## 지금 되는 것 (2026-11-28)
 
@@ -28,24 +32,32 @@ SO-101 ─USB─▶ Chrome(Web Serial) ─▶ 브리지(JS) ─▶ vsock ─▶ 
 | Feetech 프로토콜과 SO-101 시뮬레이터(STS3215 6개) | `npm test` | 공식 예제 패킷과 일치. 리눅스 없이 6개 서보 동기 읽기 764Hz |
 | unkernel 속 Debian에 apt·pip로 설치 | Node | python3 3.13, pyserial 3.5, socat, feetech-servo-sdk. 두 번째 부팅부터 약 1초 만에 준비됨(영구 디스크) |
 | 시리얼 브리지: Web Serial 모양 포트 ⇄ vsock ⇄ `/dev/ttyACM0` | `npm run test:bridge` | 서보 6/6 감지, 모두 목표 위치 도달, 동기 읽기 100/100, 35Hz |
-| 실제 브라우저(헤드리스 Chromium)에서 페이지 실행 | `npm run test:web` | 부팅, 설치, 브리지, 두 프로그램 실행까지 완료. 제어 루프(`wave.py`) 23Hz, 놓친 응답 0. 화면의 로봇팔 그림이 리눅스 프로그램의 동작을 따라감 |
+| 실제 브라우저(헤드리스 Chromium)에서 페이지 실행 | `npm run test:web` | 부팅, 브리지, 프로그램 실행까지 완료. 제어 루프(`wave.py`) 23Hz, 놓친 응답 0. 화면의 로봇팔 그림이 리눅스 프로그램의 동작을 따라감 |
+| 전용 이미지: Python, pyserial, socat, Feetech SDK, LeRobot 0.7 모터 계층을 미리 설치 | `npm run test:image` | **네트워크 없이** 부팅. 첫 접속도 약 5초 만에 준비됨(이전 약 2분) |
+| LeRobot 자체의 `SerialMotorsBus`(SO-101 follower가 쓰는 클래스)를 브리지로 실행 | `npm run test:image`, 4번 버튼 | 모터 6개 확인, 동기 읽기 20/20, 약 300Hz |
+| 정적 호스팅처럼 제공(GitHub Pages처럼 COOP/COEP 헤더 없음) | `NO_COI=1 npm run test:web` | 위 항목 모두 통과 |
 
 브리지를 거친 왕복 시간은 핑이 중앙값 1.5ms·p99 3.2ms, 6개 서보 동기 읽기가 2.4ms·4.3ms입니다. 루프 속도를 막는 것은 브리지가 아니라, unkernel이 aarch64 CPU를 에뮬레이션하며 돌리는 Python입니다.
 
 ## 실행
 
-Node 24 이상과 Linux, macOS 또는 WSL2가 필요합니다.
+온라인: 크롬이나 엣지에서 <https://ailab-kr.github.io/webrobot/>를 엽니다. 내 PC나 학교 자체 서버에서 띄우려면 Node 24 이상과 Linux, macOS 또는 WSL2가 필요합니다.
 
 ```sh
 npm install
-npm start                      # http://localhost:8090/  (localhost로 여세요. 기본 Wisp 프록시는 localhost만 허용합니다)
+npm run build:image            # dist/webrobot.erofs (약 15분, root 권한과 mkfs.erofs 필요)
+npm start                      # http://localhost:8090/
 ```
 
+`dist/webrobot.erofs`가 없으면 페이지는 기본 Debian으로 부팅하고, 첫 접속 때 패키지를 네트워크로 설치합니다(약 2분, unkernel 기본 Wisp 프록시 사용, localhost 페이지만 허용). Web Serial은 `https://` 주소나 `localhost`에서만 동작합니다.
+
 크롬이나 엣지에서:
-1. **시뮬레이터**나 **실제 SO-101(Web Serial)**을 고릅니다.
-2. **1**번을 누르고 기다립니다. 처음에는 패키지를 설치하느라 약 2분이 걸립니다. 그다음부터는 IndexedDB에 남은 설치 결과를 그대로 씁니다.
-3. **2**번(`so101_check.py`)이나 **3**번(`wave.py`)을 누릅니다.
+1. **시뮬레이터**, **실제 SO-101(Web Serial)**, **기타 USB 시리얼 장치**(통신 속도 선택) 중 하나를 고릅니다.
+2. **1**번을 누르고 5초쯤 기다립니다.
+3. **2**번(`so101_check.py`), **3**번(`wave.py`), **4**번(LeRobot 모터 버스로 읽기만)을 누릅니다.
 4. 입력창에 리눅스 명령을 직접 넣을 수도 있습니다. 예: `ls -l /dev/ttyACM0`
+
+페이지 옵션: `?net`은 리눅스에 네트워크를 줍니다(`pip install`용). `?wisp=wss://…`는 Wisp 프록시를 고르고, `?debian`은 기본 Debian으로 부팅합니다.
 
 시험:
 
@@ -53,8 +65,11 @@ npm start                      # http://localhost:8090/  (localhost로 여세요
 npm test                       # 프로토콜과 시뮬레이터
 npm run test:bridge            # Node에서 unkernel 속 Debian + 브리지 + 시뮬레이터
 npm run test:safety            # 중앙에서 벗어난 팔에서 wave.py: 보내는 명령을 모두 검사
+npm run test:image             # 전용 이미지를 네트워크 없이, LeRobot SerialMotorsBus까지
 npx playwright install --with-deps chromium && npm run test:web   # 헤드리스 Chromium에서 페이지 전체
 ```
+
+GitHub Pages는 `.github/workflows/pages.yml`이 배포합니다. 이미지는 git에 넣지 않고, 그 워크플로에 적힌 GitHub 릴리스에 올려 두며, 워크플로가 SHA-256을 확인합니다.
 
 ## 동작 방식
 
@@ -69,6 +84,7 @@ npx playwright install --with-deps chromium && npm run test:web   # 헤드리스
   - 프로그램을 고치지 않고, `.pth` 훅으로 Feetech SDK의 응답 대기 한도를 16ms에서 100ms로 늘립니다(`FEETECH_LATENCY_MS`). SDK 자체의 Python 처리가 에뮬레이션 때문에 수십 ms 걸려서, 그대로 두면 이미 도착한 응답까지 시간 초과로 처리하기 때문입니다.
 - **`src/bus-client.mjs`:** JavaScript Feetech 클라이언트. 리눅스 없이 직접 제어할 때와 시험에 씁니다.
 - **`guest/`:** 리눅스 안에서 도는 프로그램입니다. `so101_check.py`는 서보를 찾아 움직이고 루프 속도를 잽니다. `wave.py`는 읽기와 쓰기를 반복하는 제어 루프입니다.
+- **`tools/build-image.mjs`:** 전용 이미지를 만듭니다. Node에서 unkernel의 Debian을 띄워 모두 설치한 뒤, 루트 파일 시스템을 꺼내 unkernel 이미지와 같은 erofs로 묶습니다.
 - **`server.mjs`:** 의존성 없는 개발 서버. 페이지를 교차 출처 격리 상태로 내고, 배포판 이미지의 Range 요청을 처리하고, unkernel SDK를 함께 제공합니다.
 
 ## 아직 확인하지 않은 것
@@ -77,11 +93,11 @@ npx playwright install --with-deps chromium && npm run test:web   # 헤드리스
   - 2번 버튼(`so101_check.py`)은 실제 팔을 움직이지 않습니다. 서보를 찾고 위치를 읽기만 하며 토크를 건드리지 않습니다.
   - 3번 버튼(`wave.py`)은 먼저 확인을 받고, 고정된 위치가 아니라 **팔이 지금 있는 자세**를 중심으로 관절마다 최대 ±150스텝(약 13°)만 움직입니다. 움직임 폭은 각 서보의 위치 한계를 넘지 않게 줄이고, 처음 1초 동안 0에서 점점 키우며, 서보에 가속도 제한을 겁니다. 끝나면 처음 자세로 돌아간 뒤 토크를 풉니다. 여섯 관절을 먼저 읽지 못하면 아무것도 쓰지 않습니다.
   - 확인하지 못한 것: 시뮬레이터는 가속도 레지스터를 무시하므로 가속도 제한 자체는 시험되지 않았습니다. 서보 한계 안의 목표라도 팔이 책상이나 자기 몸에 닿을 수 있습니다.
-- **LeRobot 본체.** 지금까지는 `FeetechMotorsBus`가 쓰는 것과 같은 Feetech SDK 호출만 돌렸습니다. `lerobot` 패키지는 PyTorch를 함께 설치합니다. unkernel에 설치되는지, 에뮬레이션된 CPU에서 얼마나 느린지는 아직 시험하지 않았습니다. 학습과 정책 추론은 탭 밖의 교실 서버가 맡는 구조를 계획하고 있습니다.
+- **LeRobot의 나머지.** 모터 계층은 돌아갑니다(`lerobot` 0.7.0을 의존성 없이 설치하고 rustypot, draccus, huggingface_hub, numpy를 더함). 이미지에 PyTorch가 없으므로 정책, 데이터셋 기록, PyTorch를 불러오는 `lerobot-*` 명령은 아직 안 됩니다. 학습과 정책 추론은 탭 밖의 교실 서버가 맡는 구조를 계획하고 있습니다.
 - **루프 속도.** 브라우저 23Hz, Node 35Hz로, 원격조작이 원하는 30Hz 이상에 조금 못 미칩니다. 리눅스 CPU를 늘리거나 버스 루프를 컴파일된 도우미로 처리하면 차이를 줄일 수 있을 것입니다.
 - **브라우저.** 헤드리스 Chromium 159에서만 시험했습니다. Web Serial은 크롬과 엣지에만 있습니다.
 - **unkernel 자체**는 v0.2.0(2026-11-27)이고 실험 단계입니다. `package.json`에 버전을 고정해 두었습니다.
 
 ## 라이선스
 
-이 프로젝트의 코드는 MIT입니다. unkernel은 GPL-2.0(커널)과 MIT(SDK)이고, Debian, Python, pyserial, Feetech SDK는 각자의 라이선스를 따릅니다.
+이 프로젝트의 코드는 MIT입니다. unkernel은 GPL-2.0(커널)과 MIT(SDK)이고, Debian, Python, pyserial, Feetech SDK, LeRobot 등 전용 이미지에 든 패키지는 각자의 라이선스를 따릅니다.
