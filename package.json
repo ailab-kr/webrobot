@@ -13,6 +13,7 @@
     "start": "node server.mjs",
     "test": "node --test test/sim.test.mjs",
     "test:bridge": "node test/bridge.e2e.mjs",
+    "test:safety": "node test/wave.safety.e2e.mjs",
     "test:web": "node test/web.e2e.mjs"
   },
   "dependencies": {

@@ -141,11 +141,13 @@ $("boot").onclick = async () => {
   }
 };
 
-$("check").onclick = () => run("python3 /work/so101_check.py /dev/ttyACM0");
+// The check moves the servos only on the simulator. On a real arm it pings and reads: nothing moves and torque is
+// not touched, so it needs no confirmation.
+$("check").onclick = () => run(`python3 /work/so101_check.py /dev/ttyACM0 ${$("source").value === "serial" ? 0 : 300}`);
 $("wave").onclick = () => {
-  // a real arm: small moves around the middle, after the user confirms the space around it is clear
+  // a real arm: small moves around the pose it is in now (wave.py), after the user confirms the space is clear
   if ($("source").value === "serial") {
-    if (!confirm("실제 로봇팔이 6초 동안 각 관절을 약 ±13° 움직입니다. 팔 주변을 비웠나요?")) return;
+    if (!confirm("실제 로봇팔이 지금 자세에서 6초 동안 각 관절을 최대 약 ±13° 움직인 뒤, 처음 자세로 돌아가 힘을 풉니다. 팔 주변을 비웠나요?")) return;
     return run("python3 /work/wave.py 6 /dev/ttyACM0 150");
   }
   return run("python3 /work/wave.py 6 /dev/ttyACM0");
