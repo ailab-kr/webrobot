@@ -1,10 +1,18 @@
 // The browser page: boot Debian in unkernel, attach the SO-101 (Web Serial, or the simulator) as /dev/ttyACM0,
 // and run Python programs in the guest that move the arm. The arm drawing is fed from the bridge's traffic tap,
 // so it shows what the guest's program reads, with a real arm as with the simulator.
-import { createKernel, wispBackend, DEFAULT_WISP_SERVERS } from "/unkernel/web.mjs";
-import { SimSerialPort, SO101_JOINTS } from "/src/so101-sim.mjs";
-import { startSerialBridge, GUEST_SETUP } from "/src/bridge.mjs";
-import { FrameParser, INST, STS } from "/src/feetech.mjs";
+import { createKernel, wispBackend, DEFAULT_WISP_SERVERS } from "../unkernel/web.mjs";
+import { SimSerialPort, SO101_JOINTS } from "../src/so101-sim.mjs";
+import { startSerialBridge, GUEST_SETUP } from "../src/bridge.mjs";
+import { FrameParser, INST, STS } from "../src/feetech.mjs";
+
+// Paths relative to this module, so the page works from any directory (a dev server, GitHub Pages, a USB stick).
+const here = (p) => new URL(p, import.meta.url).href;
+const GUEST_FILES = ["so101_check.py", "wave.py", "lerobot_bus.py"];
+// The prebuilt image has Python, pyserial, socat, the Feetech SDK and LeRobot's motor modules installed: no
+// network, no first-run install. Without it the page falls back to plain Debian and installs over the network.
+const IMAGE = here("../distros/webrobot.erofs"), FALLBACK = here("../distros/debian.erofs");
+const params = new URLSearchParams(location.search);
 
 const $ = (id) => document.getElementById(id);
 const term = $("term");
@@ -74,6 +82,12 @@ const progress = {
     this.current = null;
   },
   skip(id, note) { this.mark(id, "done", "✓", note); },
+  // with the prebuilt image nothing is installed: say so, unless a time from an earlier boot is already shown
+  prebuilt(yes) {
+    let last = null;
+    try { last = JSON.parse(localStorage.getItem("webrobot.lastBoot")); } catch {}
+    if (yes && !last) $("phint").textContent = "Python과 LeRobot이 들어 있는 이미지를 씁니다. 설치 단계는 건너뜁니다.";
+  },
   activity(line) { const s = line.trim(); if (s) $("pact").textContent = s; },
   end(ok, installed) {
     clearInterval(this.timer);
@@ -170,11 +184,15 @@ async function run(cmd, { user, label, onLine } = {}) {
   return p.exited ?? p.ended;
 }
 
+$("source").onchange = () => { $("baud").hidden = $("source").value !== "device"; };
+
+// "serial": an SO-101 (Feetech bus at 1 Mbps). "device": any USB serial device (Arduino, ESP32, a drone's flight
+// controller...) at the chosen speed: the bridge only carries bytes, so it is /dev/ttyACM0 in Linux all the same.
 async function openRobot(source) {
-  if (source === "serial") {
-    if (!("serial" in navigator)) throw new Error("이 브라우저에는 Web Serial이 없습니다(Chrome·Edge 필요).");
+  if (source === "serial" || source === "device") {
+    if (!("serial" in navigator)) throw new Error("이 브라우저에는 Web Serial이 없습니다(Chrome·Edge 필요, HTTPS 또는 localhost 주소).");
     const p = await navigator.serial.requestPort();
-    await p.open({ baudRate: 1_000_000, bufferSize: 4096 });
+    await p.open({ baudRate: source === "serial" ? 1_000_000 : Number($("baud").value), bufferSize: 4096 });
     return p;
   }
   const p = new SimSerialPort({ latencyMs: 1 });
@@ -190,34 +208,39 @@ $("boot").onclick = async () => {
     state("로봇 연결 중", "warn");
     port = await openRobot(source);           // Web Serial asks for the device here, on the click (no await before it)
     progress.begin(); progress.start("robot");
-    say(`로봇: ${source === "serial" ? "Web Serial 장치" : "시뮬레이터"} (USB ${JSON.stringify(port.getInfo?.() ?? {})})`);
+    say(`장치: ${{ serial: "SO-101 (Web Serial)", device: `USB 시리얼 장치 ${$("baud").value} bps`, sim: "시뮬레이터 SO-101" }[source]} (USB ${JSON.stringify(port.getInfo?.() ?? {})})`);
 
     state("Linux 부팅 중", "warn"); progress.start("boot");
-    progress.activity("Debian 이미지를 읽고 커널을 시작합니다");
-    const files = Object.fromEntries(await Promise.all(["so101_check.py", "wave.py"].map(async (f) =>
-      [f, await (await fetch(`/guest/${f}`)).text()])));
+    const files = Object.fromEntries(await Promise.all(GUEST_FILES.map(async (f) =>
+      [f, await (await fetch(here(`../guest/${f}`))).text()])));
+    const prebuilt = !params.has("debian") && (await fetch(IMAGE, { method: "HEAD" }).then((r) => r.ok, () => false));
+    const useNet = !prebuilt || params.has("net");   // ?net: the guest gets the network (pip, apt) via a Wisp proxy
+    progress.prebuilt(prebuilt);
+    progress.activity(prebuilt ? "WebRobot 이미지(Debian + Python + LeRobot)를 읽고 커널을 시작합니다" : "Debian 이미지를 읽고 커널을 시작합니다");
     const t0 = performance.now();
     vm = await createKernel({
-      distro: "/distros/debian.erofs",
-      net: wispBackend(DEFAULT_WISP_SERVERS),
-      disks: [{ kind: "data", template: "bundled" }],   // persistent (IndexedDB): packages are installed once
+      distro: prebuilt ? IMAGE : FALLBACK,
+      ...(useNet ? { net: wispBackend(params.get("wisp") ? [params.get("wisp")] : DEFAULT_WISP_SERVERS) } : {}),
+      disks: [{ kind: "data", template: "bundled" }],   // persistent (IndexedDB): the user's files and installs stay
       mounts: { "/work": files },
       memoryMiB: 1024,
     });
-    say(`Debian 부팅 ${Math.round(performance.now() - t0)} ms`);
+    say(`${prebuilt ? "WebRobot 이미지(Debian 13 + Python + LeRobot)" : "Debian"} 부팅 ${Math.round(performance.now() - t0)} ms` +
+      (useNet ? " · 네트워크 켜짐" : " · 네트워크 없음(필요 없음)"));
 
-    state("패키지 준비 중", "warn");
-    say("python3, pyserial, socat, feetech-servo-sdk 준비 (첫 실행만 1~2분)");
+    state(prebuilt ? "패키지 확인 중" : "패키지 준비 중", "warn");
+    if (!prebuilt) say("기본 Debian: python3, pyserial, socat, feetech-servo-sdk를 설치합니다 (첫 실행만 1~2분)");
     // The setup marks its stages with "@@step <name>" lines; everything else it prints is shown as the current
     // activity and, dimmed, in the terminal.
     await run(GUEST_SETUP, {
-      user: "root", label: "sudo sh guest-setup (apt: python3 python3-serial socat; pip: feetech-servo-sdk)",
+      user: "root",
+      label: prebuilt ? "check: python3, pyserial, socat, Feetech SDK" : "sudo sh guest-setup (apt: python3 python3-serial socat; pip: feetech-servo-sdk)",
       onLine: (line) => {
         const m = line.match(/^@@step (\S+)/);
         if (!m) { progress.activity(line); return true; }
         if (m[1] === "installed") {
           progress.finish();
-          for (const id of ["apt-update", "apt-install", "pip"]) progress.skip(id, "설치돼 있음");
+          for (const id of ["apt-update", "apt-install", "pip"]) progress.skip(id, prebuilt ? "이미지에 들어 있음" : "설치돼 있음");
         } else if (m[1] === "configure") {
           progress.finish();
         } else {
@@ -238,9 +261,12 @@ $("boot").onclick = async () => {
 
     progress.end(true, installed);
     state("준비 완료", "ok");
-    for (const id of ["check", "wave", "line"]) $(id).disabled = false;
+    // the SO-101 programs only make sense on a Feetech bus; any device gets the terminal and /dev/ttyACM0
+    // LeRobot is in the prebuilt image only
+    for (const id of source === "device" ? ["line"] : ["check", "wave", ...(prebuilt ? ["lerobot"] : []), "line"]) $(id).disabled = false;
+    if (source === "device") say("기타 장치: /dev/ttyACM0 를 Python(pyserial)이나 리눅스 명령으로 쓰세요. 예: python3 -c \"import serial; s=serial.Serial('/dev/ttyACM0'); print(s.readline())\"");
     $("cmd").querySelector("button").disabled = false;
-    say("준비 완료. 2·3번 버튼이나 아래 입력창으로 리눅스 명령을 실행하세요.");
+    say("준비 완료. 위 버튼이나 아래 입력창으로 리눅스 명령을 실행하세요.");
     window.h3 = { vm, bridge, port };          // for the console and automated tests
   } catch (e) {
     if (!$("progress").hidden) progress.end(false);
@@ -260,4 +286,6 @@ $("wave").onclick = () => {
   }
   return run("python3 /work/wave.py 6 /dev/ttyACM0");
 };
-$("cmd").onsubmit = (e) => { e.preventDefault(); const c = $("line").value.trim(); if (c) { $("line").value = ""; run(c); } };
+// LeRobot's own motor bus (SerialMotorsBus, the class its SO-101 follower uses): read-only, safe on a real arm
+$("lerobot").onclick = () => run("python3 /work/lerobot_bus.py /dev/ttyACM0 20");
+$("cmd").onsubmit =(e) => { e.preventDefault(); const c = $("line").value.trim(); if (c) { $("line").value = ""; run(c); } };

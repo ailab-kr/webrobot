@@ -1,0 +1,47 @@
+# Publish the page to GitHub Pages: https://ailab-kr.github.io/webrobot/
+# The site is the page, the guest programs, unkernel's browser SDK (from npm) and the prebuilt image. The image is
+# not in git: it is built with `npm run build:image` and uploaded to the release named in IMAGE_TAG.
+name: pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+env:
+  IMAGE_TAG: image-2026.11.28
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --omit=dev
+      - name: Assemble the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p site/distros
+          cp web/index.html site/index.html
+          cp -r web src guest site/
+          cp -r node_modules/unkernel/dist site/unkernel
+          gh release download "$IMAGE_TAG" -p webrobot.erofs -p webrobot.erofs.json -D site/distros
+          want=$(node -p 'require("./site/distros/webrobot.erofs.json").sha256')
+          echo "$want  site/distros/webrobot.erofs" | sha256sum -c
+          touch site/.nojekyll
+          du -sh site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4

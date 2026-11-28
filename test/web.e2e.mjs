@@ -5,9 +5,12 @@ import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 
+// WEBROBOT_URL: test a deployed copy (GitHub Pages) instead of the local dev server.
 const PORT = 8091;
-const server = spawn(process.execPath, ["server.mjs"], { env: { ...process.env, PORT }, stdio: ["ignore", "pipe", "inherit"] });
-await new Promise((r) => server.stdout.once("data", r));
+const BASE = process.env.WEBROBOT_URL || `http://localhost:${PORT}/`;
+const server = process.env.WEBROBOT_URL ? null
+  : spawn(process.execPath, ["server.mjs"], { env: { ...process.env, PORT }, stdio: ["ignore", "pipe", "inherit"] });
+if (server) await new Promise((r) => server.stdout.once("data", r));
 const log = (m) => console.log(`[${new Date().toISOString().slice(11, 19)}] ${m}`);
 
 const browser = await chromium.launch({ args: ["--enable-features=WebAssemblyJSPromiseIntegration"] });
@@ -19,8 +22,10 @@ page.on("console", (m) => { if (m.type() === "error") log(`console: ${m.text().s
 let ok = true;
 const expect = (cond, what) => { log(`${cond ? "ok  " : "FAIL"} ${what}`); ok &&= !!cond; };
 try {
-  await page.goto(`http://localhost:${PORT}/`);
-  expect(await page.evaluate(() => crossOriginIsolated && typeof WebAssembly.Suspending === "function"), "page is cross-origin isolated, JSPI present");
+  await page.goto(BASE);
+  // static hosts (GitHub Pages) send no COOP/COEP: one guest CPU on the page's thread does not need isolation
+  log(`${BASE} cross-origin isolated: ${await page.evaluate(() => crossOriginIsolated)}`);
+  expect(await page.evaluate(() => typeof WebAssembly.Suspending === "function"), "JSPI present");
   await page.selectOption("#source", "sim");
   const t0 = Date.now();
   await page.click("#boot");
@@ -47,6 +52,14 @@ try {
   const joints = await page.$$eval("#joints td.v:nth-child(3)", (tds) => tds.map((t) => Number(t.textContent)));
   log(`arm drawing reads joints from the tap: ${joints}`);
   expect(joints.some((p) => p !== 2048), "the drawing follows the arm (fed by the traffic tap)");
+
+  if (!(await page.isDisabled("#lerobot"))) {   // the prebuilt image: LeRobot's own motor bus
+    await page.click("#lerobot");
+    await page.waitForFunction(() => /LEROBOT_OK sync_read \d+|Error/.test(document.getElementById("term").textContent), null, { timeout: 120_000 });
+    const lr = (await page.textContent("#term")).match(/LEROBOT_OK sync_read (\d+)\/(\d+).*/);
+    log(`lerobot_bus.py: ${lr?.[0]}`);
+    expect(lr && lr[1] === lr[2], "LeRobot SerialMotorsBus reads all six motors");
+  } else log("no prebuilt image: LeRobot step skipped");
   mkdirSync("work", { recursive: true });
   await page.screenshot({ path: "work/web-e2e.png" });
   log("screenshot: work/web-e2e.png");
@@ -55,7 +68,7 @@ try {
   await page.screenshot({ path: "work/web-e2e-error.png" }).catch(() => {});
   console.log((await page.textContent("#term").catch(() => "")).slice(-1500));
 } finally {
-  await browser.close(); server.kill();
+  await browser.close(); server?.kill();
 }
 log(ok ? "PASS" : "FAIL");
 process.exit(ok ? 0 : 1);
