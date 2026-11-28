@@ -16,11 +16,10 @@ concurrency:
 env:
   IMAGE_TAG: image-2026.11.28
 jobs:
-  deploy:
+  # Two jobs, as GitHub's own Pages template has them: deploying in the job that uploaded the site sometimes asked
+  # for the upload before GitHub listed it ("No artifacts named github-pages"), which failed the deploy.
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -55,5 +54,12 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
       - id: deploy
         uses: actions/deploy-pages@v4
