@@ -47,7 +47,7 @@ export const LESSONS = [
     file: "07_teach_replay.py", title: "가르치고 따라 하기", short: "데이터 수집",
     goal: "사람이 팔을 움직여 시범을 보이면(시뮬레이터는 슬라이더) 관절 값을 초당 수십 번 기록하고, 로봇이 그대로 따라 합니다. LeRobot이 모방 학습용 데이터를 모으는 방식입니다.",
     tags: ["시범(demonstration)", "데이터셋", "모방 학습", "재생"],
-    try: "녹화가 시작되면 슬라이더 여러 개를 번갈아 움직여 보세요. demo.json은 터미널에서 cat ~/lessons/demo.json 으로 볼 수 있습니다.",
+    try: "녹화가 시작되면 슬라이더 여러 개를 번갈아 움직여 보세요. demo.json은 터미널에서 cat ~/ws/lessons/demo.json 으로 볼 수 있습니다.",
     moves: true,
   },
   {
