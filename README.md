@@ -90,7 +90,14 @@ npx playwright install --with-deps chromium && npm run test:web   # the page in 
 ## Not verified yet
 
 - **A physical SO-101.** On a real arm, Web Serial adds the USB adapter's latency, and the arm's calibration and
-  joint limits matter. The page asks before moving a real arm and keeps the moves small (±150 steps, about 13°).
+  joint limits matter. What the programs do about that, checked on the simulator only (`npm run test:safety`):
+  - Button 2 (`so101_check.py`) does not move a real arm: it pings and reads, and does not touch torque.
+  - Button 3 (`wave.py`) asks first, then moves each joint at most ±150 steps (about 13°) around the pose the arm
+    is in, not around a fixed position. The swing is cut to stay inside each servo's own position limits, grows from
+    zero over the first second, and the servos get an acceleration limit. At the end the arm returns to its
+    starting pose and torque is released. If the six joints cannot be read first, nothing is written.
+  - Not covered: the simulator ignores the acceleration register, so the acceleration limit itself is untested;
+    a commanded goal inside the servo's limits can still hit the table or the arm itself.
 - **LeRobot itself.** So far only its Feetech SDK has run, the same calls `FeetechMotorsBus` makes. The `lerobot`
   package pulls in PyTorch. Installing it in unkernel, and how slow it would be on the emulated CPU, is untested.
   The plan is to keep training and policy inference off the tab, on a classroom server.
