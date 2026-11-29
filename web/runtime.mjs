@@ -168,15 +168,17 @@ export function createRuntime(hooks = {}) {
     return p;
   }
 
-  async function doBoot(src, { baud = 115200 } = {}) {
+  // opts.port: a port the page made itself (the physics lab's PhysicsSerialPort), opened here
+  async function doBoot(src, { baud = 115200, port } = {}) {
     let installed = false, begun = false;
     const P = H.progress;
     try {
       H.state("로봇 연결 중", "warn");
-      rt.port = await openRobot(src, baud);     // Web Serial asks for the device here, on the click (no await before it)
+      if (port) { await port.open(); rt.port = port; }
+      else rt.port = await openRobot(src, baud);     // Web Serial asks for the device here, on the click (no await before it)
       H.connected();
       P.begin(); begun = true; P.start("robot");
-      H.say(`장치: ${{ serial: "SO-101 (Web Serial)", device: `USB 시리얼 장치 ${baud} bps`, sim: "시뮬레이터 SO-101" }[src]} (USB ${JSON.stringify(rt.port.getInfo?.() ?? {})})`);
+      H.say(`장치: ${{ serial: "SO-101 (Web Serial)", device: `USB 시리얼 장치 ${baud} bps`, sim: "시뮬레이터 SO-101", physics: "물리 시뮬레이션 SO-101 (Genesis)" }[src] ?? src} (USB ${JSON.stringify(rt.port.getInfo?.() ?? {})})`);
 
       H.state("Linux 부팅 중", "warn"); P.start("boot");
       const fetchAll = async (dir, names) => Object.fromEntries(await Promise.all(names.map(async (f) =>

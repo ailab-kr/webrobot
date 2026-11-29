@@ -1,0 +1,63 @@
+# Physics lab: WebRobot on Genesis World
+
+[`server.py`](server.py) runs an SO-101 in [Genesis World](https://github.com/Genesis-Embodied-AI/genesis-world), a
+physics simulator. The page [`lab.html`](https://ailab-kr.github.io/webrobot/lab.html) connects to it.
+
+**How it works.** The browser still answers the Feetech bus byte for byte, as the simulator does
+([`web/physics-port.mjs`](../../web/physics-port.mjs)). Only the servo motion comes from Genesis: 50 times a second the
+page sends what the guest's program wrote (goal positions, torque on or off) and gets back what physics did. So a
+lesson or a student's file runs unchanged against the simulator, against Genesis or against a real arm.
+
+```
+student's Python ─▶ /dev/ttyACM0 ─▶ bridge ─▶ PhysicsSerialPort ──WebSocket──▶ server.py (Genesis: gravity, contact,
+(Linux in the tab)                            (Feetech bus in JS)  ◀── present positions, link poses, the cube ──┘  friction, PD servos)
+```
+
+## Run it
+
+Linux (or WSL2) with Python 3.12 to 3.14. Everything installs inside this folder (`.venv`, `SO-ARM100`, about 3.5 GB
+with the CPU build of PyTorch):
+
+```sh
+sh sim/genesis/setup.sh                 # once: venv, PyTorch (CPU), genesis-world, the SO-101 URDF and meshes
+sh sim/genesis/run.sh                   # ws://localhost:8765, meshes on :8766
+```
+
+Then open `lab.html` (on the dev server `http://localhost:8090/lab.html`, or the
+[published page](https://ailab-kr.github.io/webrobot/lab.html)) and press **⚡ 연결하고 시작**.
+
+Options: `--backend cpu|gpu|vulkan|metal` and `--host 0.0.0.0` for other machines. `TORCH=rocm6.4 sh setup.sh` installs a
+ROCm build of PyTorch instead of the CPU build. A page served over HTTPS may connect to `ws://localhost`. A server on
+another machine needs `wss://` (TLS, for example behind a reverse proxy), because browsers block plain `ws://` from
+HTTPS pages.
+
+## What is modelled
+
+- **Robot.** The SO-101 follower from [TheRobotStudio/SO-ARM100](https://github.com/TheRobotStudio/SO-ARM100)
+  (`Simulation/SO101/so101_new_calib.urdf`, Apache-2.0). The base is fixed with its pan axis at the origin, as in
+  WebRobot's robot frame.
+- **Servos.** PD position control with a torque limit near an STS3215 at 12 V. With torque off, the gearbox is modelled
+  as weak holding, so the arm sags a little under gravity and can be moved by hand (the sliders).
+- **Angles.** WebRobot's convention (0° = step 2048; lift 0 = upper arm up; elbow 0 = forearm at right angles) differs
+  from the URDF's "new calibration" (0 = middle of each range). `CALIB` in `server.py` maps one to the other. The
+  offsets were measured by posing the model in Genesis.
+- **Cube.** A 2.5 cm, light, high-friction cube on lesson 6's spot (14.1, 14.1) cm. `↺ 물리 초기화` puts the arm and
+  the cube back.
+
+## Measured (this repo's dev PC: Ryzen 7 H 255, WSL2, CPU backend)
+
+| | |
+|---|---|
+| install | torch 2.15.0+cpu, genesis-world 1.5.0, Python 3.14 |
+| scene build | 45 s the first time (kernel compile), then about 6 to 20 s |
+| speed | about 6× real time (one arm, one cube, dt 10 ms, 4 substeps) |
+| tracking | under 0.5° from the goal after 2 s, torque on |
+
+## Known differences (not fixed here)
+
+`guest/lessons/so101.py` computes IK with a simplified arm: the shoulder on the pan axis, and a 10 cm gripper. In the
+URDF the shoulder sits about 3 cm in front of the pan axis, and the gripper frame is about 15.9 cm from the wrist
+joint. So lessons that use `ik()` (5, 6) put the real (or simulated) tip a few cm away from where they aim. The physics
+lab shows this; correcting `so101.py` changes every lesson's numbers and is a separate decision.
+
+Not verified yet: GPU backends (only the CPU backend was run), and AMD ROCm builds of PyTorch.

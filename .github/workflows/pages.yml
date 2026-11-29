@@ -35,14 +35,16 @@ jobs:
           cp web/index.html site/app.html
           cp web/learn.html site/learn.html
           cp web/kids.html site/kids.html
+          cp web/lab.html site/lab.html
           cp -r web src guest site/
           cp -r node_modules/unkernel/dist site/unkernel
           # three.js: the two build files and the addons web/arm3d.mjs imports (they import only "three")
-          mkdir -p site/three/build site/three/addons/controls site/three/addons/geometries site/three/addons/environments
+          mkdir -p site/three/build site/three/addons/controls site/three/addons/geometries site/three/addons/environments site/three/addons/loaders
           cp node_modules/three/build/three.module.js node_modules/three/build/three.core.js site/three/build/
           cp node_modules/three/examples/jsm/controls/OrbitControls.js site/three/addons/controls/
           cp node_modules/three/examples/jsm/geometries/RoundedBoxGeometry.js site/three/addons/geometries/
           cp node_modules/three/examples/jsm/environments/RoomEnvironment.js site/three/addons/environments/
+          cp node_modules/three/examples/jsm/loaders/STLLoader.js site/three/addons/loaders/
           # the editor: CodeMirror 6 packages, as server.mjs serves them under /vendor (the import map in index.html)
           mkdir -p site/vendor
           for p in codemirror @codemirror @lezer @marijn crelt style-mod w3c-keyname; do
