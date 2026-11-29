@@ -78,7 +78,7 @@ export function createRuntime(hooks = {}) {
   }
 
   const rt = {
-    vm: null, bridge: null, port: null, source: null, hasLeRobot: false,
+    vm: null, bridge: null, leader: null, port: null, source: null, hasLeRobot: false,
     running: null, busy: false, stopped: false, lastRunSeconds: 0, booting: null,
     joints,
     /** The simulator's servo with this id (1..6), when the simulator is the device. */
@@ -156,17 +156,73 @@ export function createRuntime(hooks = {}) {
 
   // "serial": an SO-101 (Feetech bus at 1 Mbps). "device": any USB serial device (Arduino, ESP32, a drone's flight
   // controller...) at the chosen speed: the bridge only carries bytes, so it is /dev/ttyACM0 in Linux all the same.
+  // "serial2": two SO-101 arms, the follower first (/dev/ttyACM0) and the leader later (/dev/ttyACM1, connectLeader).
+  // bufferSize: the browser's receive buffer. At 1 Mbps a busy page lets 4 KB overflow (a BufferOverrunError, the
+  // reply lost); 64 KB rides out a long pause.
   async function openRobot(src, baud) {
-    if (src === "serial" || src === "device") {
+    if (src === "serial" || src === "serial2" || src === "device") {
       if (!("serial" in navigator)) throw new Error("이 브라우저에는 Web Serial이 없습니다(Chrome·Edge 필요, HTTPS 또는 localhost 주소).");
       const p = await navigator.serial.requestPort();
-      await p.open({ baudRate: src === "serial" ? 1_000_000 : Number(baud), bufferSize: 4096 });
+      await openPort(p, src === "device" ? Number(baud) : 1_000_000);
+      watchUsb();
       return p;
     }
     const p = new SimSerialPort({ latencyMs: 1 });
     await p.open();
     return p;
   }
+
+  async function openPort(p, baudRate) {
+    try { await p.open({ baudRate, bufferSize: 65536 }); }
+    catch (e) {                                       // already open (a reconnect that raced): close and try once more
+      if (e.name !== "InvalidStateError") throw e;
+      try { await p.close(); } catch {}
+      await p.open({ baudRate, bufferSize: 65536 });
+    }
+    p.baudRate = baudRate;
+  }
+
+  // USB unplugged (a loose cable, or the arm's motors pulling the power down) and plugged back: say so, and carry on
+  // with the same Linux and the same /dev nodes once the device is back. Two identical adapters cannot be told
+  // apart, so a returning port goes back to whichever arm is missing (the follower first).
+  let watching = false;
+  function watchUsb() {
+    if (watching || !navigator.serial?.addEventListener) return;
+    watching = true;
+    const roles = () => [["팔로워", rt.bridge], ["리더", rt.leader]].filter(([, b]) => b);
+    navigator.serial.addEventListener("disconnect", (e) => {
+      for (const [name, b] of roles()) if (b.port === e.target) {
+        b.lost = true;
+        H.state(`${name} 팔 USB 끊김`, "bad");
+        H.say(`${name} 팔의 USB 연결이 끊겼습니다. 케이블과 전원을 확인하고 다시 꽂으면 자동으로 이어집니다 (리눅스는 그대로).`);
+      }
+    });
+    navigator.serial.addEventListener("connect", async (e) => {
+      const b = roles().map(([, x]) => x).find((x) => x.lost);
+      if (!b) return;
+      try {
+        await openPort(e.target, b.port.baudRate || 1_000_000);
+        await b.setPort(e.target);
+        b.lost = false;
+        if (b === rt.bridge) rt.port = e.target;
+        H.state("준비 완료", "ok");
+        H.say(`USB가 다시 연결됐습니다 (${b.device}). 실행 중이던 프로그램은 다시 시작하세요.` +
+          (rt.leader ? " 두 팔이 함께 빠졌었다면 '로봇 진단' 레슨으로 어느 팔이 어느 포트인지 확인하세요." : ""));
+      } catch (err) { H.say(`USB를 다시 열지 못했습니다: ${err.message}. 페이지를 새로 고쳐 주세요.`); }
+    });
+  }
+
+  /** The second arm: the leader, as /dev/ttyACM1 (lesson 12 drives the follower from it). On a click. */
+  rt.connectLeader = async () => {
+    if (!rt.vm || !rt.source?.startsWith("serial")) throw new Error("먼저 실제 SO-101(팔로워)로 시작하세요");
+    if (rt.leader) return rt.leader;
+    const p = await navigator.serial.requestPort();
+    if (p === rt.port) throw new Error("팔로워로 이미 연결한 포트입니다. 다른 포트(리더 팔)를 고르세요.");
+    await openPort(p, 1_000_000);
+    rt.leader = await startSerialBridge(rt.vm, p, { vsockPort: 5601, device: "/dev/ttyACM1", log: (m) => H.say(m) });
+    H.say(`리더 팔 연결: /dev/ttyACM1 (USB ${JSON.stringify(p.getInfo?.() ?? {})}). '로봇 진단' 레슨으로 두 팔을 확인해 보세요.`);
+    return rt.leader;
+  };
 
   // opts.port: a port the page made itself (the physics lab's PhysicsSerialPort), opened here
   async function doBoot(src, { baud = 115200, port } = {}) {
@@ -178,7 +234,7 @@ export function createRuntime(hooks = {}) {
       else rt.port = await openRobot(src, baud);     // Web Serial asks for the device here, on the click (no await before it)
       H.connected();
       P.begin(); begun = true; P.start("robot");
-      H.say(`장치: ${{ serial: "SO-101 (Web Serial)", device: `USB 시리얼 장치 ${baud} bps`, sim: "시뮬레이터 SO-101", physics: "물리 시뮬레이션 SO-101 (Genesis)" }[src] ?? src} (USB ${JSON.stringify(rt.port.getInfo?.() ?? {})})`);
+      H.say(`장치: ${{ serial: "SO-101 (Web Serial)", serial2: "SO-101 팔로워 (Web Serial) · 리더는 다음에 연결", device: `USB 시리얼 장치 ${baud} bps`, sim: "시뮬레이터 SO-101", physics: "물리 시뮬레이션 SO-101 (Genesis)" }[src] ?? src} (USB ${JSON.stringify(rt.port.getInfo?.() ?? {})})`);
 
       H.state("Linux 부팅 중", "warn"); P.start("boot");
       const fetchAll = async (dir, names) => Object.fromEntries(await Promise.all(names.map(async (f) =>
@@ -226,8 +282,11 @@ export function createRuntime(hooks = {}) {
       P.activity("리눅스 안에 /dev/ttyACM0를 만들고 로봇과 잇습니다");
       rt.bridge = await startSerialBridge(rt.vm, rt.port, { log: (m) => H.say(m), onTraffic: tap });
       setInterval(() => {
-        const s = rt.bridge.stats, sim = rt.port.stats;
-        H.stats(`bridge  to device ${s.toDevice} B   to guest ${s.toGuest} B   connections ${s.connections}` + (sim ? `   simulator packets ${sim.packets}` : ""));
+        const s = rt.bridge.stats, sim = rt.port.stats, l = rt.leader?.stats;
+        H.stats(`bridge  to device ${s.toDevice} B   to guest ${s.toGuest} B   connections ${s.connections}` +
+          (s.readErrors || s.writeErrors ? `   serial errors ${s.readErrors + s.writeErrors} (recovered; last: ${s.lastError})` : "") +
+          (l ? `   leader ${l.toGuest} B` + (l.readErrors ? ` errors ${l.readErrors}` : "") : "") +
+          (sim ? `   simulator packets ${sim.packets}` : ""));
       }, 500);
 
       P.end(true, installed);

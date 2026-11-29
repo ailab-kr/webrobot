@@ -83,14 +83,17 @@ export class Workspace {
     this.save();
   }
 
-  /** A shell script that brings ~/ws up to date with this workspace (only what changed since the last sync). */
+  /** A shell script that brings ~/ws up to date with this workspace (only what changed since the last sync).
+   *  An unedited lesson is copied from /work/lessons (the guest already has the originals there); only edits and
+   *  the student's own files travel in the script, which must stay under unkernel's 64 KB command limit. */
   syncScript() {
     const enc = (s) => btoa(Array.from(new TextEncoder().encode(s), (b) => String.fromCharCode(b)).join(""));
     const lines = ["mkdir -p ~/ws/lessons ~/ws/my"];
     for (const p of [...this.lessons(), ...this.myFiles()]) {
       const text = this.read(p);
       if (this.synced[p] === text) continue;
-      lines.push(`printf %s '${enc(text)}' | base64 -d > ~/ws/${p}`);
+      if (this.isLesson(p) && text === this.original[p]) lines.push(`cp /work/${p} ~/ws/${p}`);
+      else lines.push(`printf %s '${enc(text)}' | base64 -d > ~/ws/${p}`);
     }
     for (const p of this.removed || []) lines.push(`rm -f ~/ws/${p}`);
     return lines.join(" && ");

@@ -21,7 +21,8 @@ print(f"LeRobot 연결: 모터 {len(bus.motors)}개, {time.perf_counter() - t0:.
 try:
     n, t0 = 20, time.perf_counter()
     for _ in range(n):
-        pos = bus.sync_read("Present_Position", normalize=False)   # raw steps; normalising needs calibration
+        # raw steps (normalising needs calibration); num_retry: on a real USB bus a reply is lost now and then
+        pos = bus.sync_read("Present_Position", normalize=False, num_retry=3)
     hz = n / (time.perf_counter() - t0)
     for name, steps in pos.items():
         print(f"  {name:14s} {steps:5d} 스텝 = {(steps - 2048) * 360 / 4096:+7.1f}°")

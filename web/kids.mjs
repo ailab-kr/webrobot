@@ -252,7 +252,7 @@ async function askSafety() {
 async function run() {
   if (rt.busy) return;
   if (!(await wake(rt.source ?? "sim"))) return;
-  const l = LESSONS[cur], p = pathOf(cur), real = rt.source === "serial";
+  const l = LESSONS[cur], p = pathOf(cur), real = rt.source === "serial" || rt.source === "serial2";
   if (l.needs === "lerobot" && !rt.hasLeRobot) return robi("이 미션은 WebRobot 이미지에서만 할 수 있어. 다른 미션을 골라 줘!", "warn");
   if (real && l.moves && !(await askSafety())) return robi("좋아, 준비되면 다시 눌러 줘! 안전이 먼저야 🦺", "warn");
   editor?.clearError();

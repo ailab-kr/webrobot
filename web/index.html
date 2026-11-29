@@ -218,13 +218,15 @@
   <h1><a href="./" title="WebRobot 소개" style="color:inherit;text-decoration:none;font-size:inherit">Web<span>Robot</span></a></h1>
   <select id="source" title="로봇 연결 방식" aria-label="로봇 연결 방식">
     <option value="sim">시뮬레이터 SO-101 (로봇 없음)</option>
-    <option value="serial">실제 SO-101 (USB, Web Serial)</option>
+    <option value="serial">실제 SO-101 · 팔 하나 (USB)</option>
+    <option value="serial2">실제 SO-101 · 리더 + 팔로워 두 팔 (USB 2개)</option>
     <option value="device">기타 USB 시리얼 장치 (아두이노·ESP32·드론 FC 등)</option>
   </select>
   <select id="baud" title="통신 속도 (기타 장치)" aria-label="통신 속도" hidden>
     <option>9600</option><option>57600</option><option selected>115200</option><option>230400</option><option>460800</option><option>921600</option><option>1000000</option>
   </select>
   <button id="boot" class="primary">▶ 시작하기</button>
+  <button id="leaderBtn" hidden title="두 번째 팔(사람이 손으로 움직이는 리더 팔)을 /dev/ttyACM1 로 연결">🦾 리더 팔 연결</button>
   <span id="state" class="badge">대기</span>
   <span class="sp"></span>
   <a href="learn.html" target="_blank" rel="noopener" title="초·중·고 학생용 로봇 탐험 가이드">🎒 학습 가이드</a>

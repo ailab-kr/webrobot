@@ -8,7 +8,8 @@ import { SimSerialPort } from "../src/so101-sim.mjs";
 const IMAGE = existsSync("dist/webrobot.erofs") ? "dist/webrobot.erofs" : undefined;
 const vm = await bootDebian({ work: "work/lessons-test", image: IMAGE, net: !IMAGE, mounts: { "/work": "guest" } });
 await prepareGuest(vm);
-const port = new SimSerialPort({ latencyMs: 1 }); await port.open();
+// FAULT_EVERY=n: every n-th reply is lost to a simulated serial error, as on a real USB adapter
+const port = new SimSerialPort({ latencyMs: 1, faultEvery: Number(process.env.FAULT_EVERY || 0) }); await port.open();
 await startSerialBridge(vm, port, { log: () => {} });
 
 let ok = true;
@@ -41,6 +42,9 @@ const LESSONS = [
   ["09_robot_show.py", /T H E {4}E N D[\s\S]*공연 시간/],
   // Node has no WebGPU: the lesson says so and plays the numpy round only. The GPU round: test/web.e2e.mjs
   ["10_gpu_brain.py", /WebGPU가 없어[\s\S]*@@view targets [-\d.,;]+[\s\S]*@@view target 0 hit[\s\S]*numpy 뇌 \(CPU\): 15초 동안 [1-9]\d*개 터치[\s\S]*도전/],
+  // one arm in the simulator: the check finds six motors on the follower, no leader; teleoperation explains and stops
+  ["11_check_robot.py", /모터: ID 1[\s\S]*ID 6[\s\S]*동시 읽기: 100번 중 \d+번[\s\S]*ttyACM1 없음[\s\S]*팔로워 \/dev\/ttyACM0: 모터 6\/6/],
+  ["12_leader_follower.py", /리더 팔이 연결되지 않았어요/],
 ];
 for (const [file, want] of LESSONS) {
   if (["08_lerobot.py", "10_gpu_brain.py"].includes(file) && !IMAGE) { console.log(`skip ${file} (no prebuilt image)`); continue; }
