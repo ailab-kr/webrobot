@@ -32,6 +32,8 @@
   .card:hover { border-color: var(--hi); } .card.on { border-color: var(--hi); background: #21173a; }
   .card b { font-size: 15px; } .card p { margin: 4px 0 0; color: var(--dim); font-size: 12.5px; }
   .card .gpu { font-size: 11px; color: var(--warn); margin-left: 6px; }
+  #menu.compact .card { padding: 5px 10px; margin-bottom: 5px; } #menu.compact .card p { display: none; }
+  #menu.compact .card b { font-size: 13.5px; } #menu.compact { margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
   #about { color: var(--dim); font-size: 13px; margin: 0 0 10px; }
   .ctl { margin: 9px 0; } .ctl label { display: flex; justify-content: space-between; font-size: 13px; gap: 8px; }
   .ctl label output { color: var(--acc); font-family: ui-monospace, Consolas, monospace; }
@@ -71,7 +73,7 @@
       <div id="running" hidden>
         <p id="about"></p>
         <div id="controls"></div>
-        <div class="ctl"><button id="back">← 다른 체험 고르기</button></div>
+        <div class="ctl"><button id="back">■ 이 체험 끝내기</button></div>
       </div>
     </div>
   </section>

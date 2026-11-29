@@ -70,7 +70,7 @@ class Runner:
             self.broadcast(msg)
         code = await proc.wait()
         if self.proc is proc:
-            self.proc, self.name = None, None
+            self.proc, self.name, self.replay = None, None, []
             self.broadcast({"type": "ended", "name": name, "code": code})
 
     def tell(self, msg):
@@ -79,6 +79,7 @@ class Runner:
 
     async def stop(self):
         p, self.proc = self.proc, None
+        self.replay = []                         # a page that joins later must not see a finished run
         if p and p.returncode is None:
             p.terminate()
             try:
