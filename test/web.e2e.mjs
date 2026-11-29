@@ -159,7 +159,7 @@ try {
   await page.waitForFunction(() => /\[ 3\/\d+\]/.test(document.getElementById("term").textContent), null, { timeout: 60_000 });
   await page.keyboard.press("Shift+F5"); await idle();
   const after = await sim();
-  expect(/KeyboardInterrupt/.test(await term()) && after.every((s) => !s.torque) && after.slice(0, 4).every((s) => Math.abs(s.pos - 2048) < 25),
+  expect(/멈췄어요 \(정지 버튼\)/.test(await term()) && after.every((s) => !s.torque) && after.slice(0, 4).every((s) => Math.abs(s.pos - 2048) < 25),
     `Shift+F5 stops: arm parked and torque off (${after.map((s) => s.pos).join(" ")})`);
   expect(/정지함/.test(await page.textContent("#sbRun")), "status bar: stopped");
 
