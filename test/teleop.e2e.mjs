@@ -11,8 +11,18 @@ const vm = await bootDebian({ work: "work/lessons-test", image: IMAGE, net: !IMA
 await prepareGuest(vm);
 const follower = new SimSerialPort({ latencyMs: 1, faultEvery: Number(process.env.FAULT_EVERY || 0) }); await follower.open();
 const leader = new SimSerialPort({ latencyMs: 1, faultEvery: Number(process.env.FAULT_EVERY || 0) }); await leader.open();
-await startSerialBridge(vm, follower, { log: () => {} });
-await startSerialBridge(vm, leader, { vsockPort: 5601, device: "/dev/ttyACM1", log: () => {} });
+const fb = await startSerialBridge(vm, follower, { log: () => {} });
+const lb = await startSerialBridge(vm, leader, { vsockPort: 5601, device: "/dev/ttyACM1", log: () => {} });
+
+// "⇄ 리더·팔로워 바꾸기" twice (the page's swap: detach both, attach crossed): the second swap puts them back, and
+// a program must reach each arm through the right /dev node afterwards
+const swap = async () => { const a = fb.port, b = lb.port; await fb.detach(); await lb.detach(); fb.attach(b); lb.attach(a); };
+await swap();
+const rx0 = leader.stats.rx;
+await vm.exec("sh", ["-c", "cd /tmp && PYTHONPATH=/work/lessons python3 -c 'from so101 import Arm; a = Arm(); a.read_steps()'"], { user: "user" });
+const swappedOk = leader.stats.rx > rx0;                        // /dev/ttyACM0 now reaches the "leader" sim
+await swap();
+console.log(`swap: /dev/ttyACM0 reached the other arm after one swap: ${swappedOk}`);
 
 // the hand: after 3 s, turn the leader's pan by +400 steps (35 degrees) and its elbow by -300
 setTimeout(() => {
@@ -33,7 +43,7 @@ console.log(r.stdout.trim().split("\n").slice(-4).join("\n"));
 // the follower goes home at the end (the with block), so look at the goals it was given: the highest pan goal seen
 clearInterval(sampler);
 const leaderTorque = leaderTorqueSeen;
-const ok = r.exitCode === 0 && /끝: \d+번 따라 했어요/.test(r.stdout) && !leaderTorque && maxGoal.pan >= 2048 + 380 && minGoal.elbow <= 2048 - 280;
+const ok = swappedOk && r.exitCode === 0 && /끝: \d+번 따라 했어요/.test(r.stdout) && !leaderTorque && maxGoal.pan >= 2048 + 380 && minGoal.elbow <= 2048 - 280;
 console.log(`exit ${r.exitCode}, follower pan goal max ${maxGoal.pan} (want about 2448), elbow goal min ${minGoal.elbow} (want about 1748), leader torque ever on: ${leaderTorque}`);
 console.log(ok ? "PASS" : "FAIL");
 process.exit(ok ? 0 : 1);

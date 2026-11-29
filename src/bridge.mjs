@@ -69,8 +69,9 @@ export async function startSerialBridge(vm, port, { vsockPort = 5600, device = "
   // device → guest: a reader on whatever port.readable is now, taken again after every error
   (async () => {
     while (!closed) {
-      if (!port.readable) { await nap(100); continue; }        // the device is gone (or being reopened)
-      try { reader = port.readable.getReader(); } catch { await nap(50); continue; }   // still locked: a moment
+      const p = port;                                           // null while detached
+      if (!p?.readable) { await nap(100); continue; }           // the device is gone (or being reopened)
+      try { reader = p.readable.getReader(); } catch { await nap(50); continue; }      // still locked: a moment
       try {
         for (;;) {
           const { value, done } = await reader.read();
@@ -80,7 +81,7 @@ export async function startSerialBridge(vm, port, { vsockPort = 5600, device = "
           if (current) await current.writer.write(value).catch(() => {});
         }
       } catch (e) {
-        if (!closed) { note("readErrors", e); log(`serial read error (recovered): ${stats.lastError}`); }
+        if (!closed && port === p) { note("readErrors", e); log(`serial read error (recovered): ${stats.lastError}`); }
       } finally {
         try { reader.releaseLock(); } catch {}
         reader = null;
@@ -91,6 +92,7 @@ export async function startSerialBridge(vm, port, { vsockPort = 5600, device = "
 
   async function toDevice(value) {
     for (let attempt = 0; attempt < 3 && !closed; attempt++) {
+      if (!writer) { await nap(50); if (port?.writable && !writer) try { writer = port.writable.getWriter(); } catch {} continue; }
       try { await writer.write(value); return; } catch (e) {
         note("writeErrors", e);
         try { writer.releaseLock(); } catch {}
@@ -144,12 +146,24 @@ export async function startSerialBridge(vm, port, { vsockPort = 5600, device = "
     stats,
     device,
     get port() { return port; },
-    /** Carry on with another (re)opened port: the same device plugged back in. Linux keeps its /dev node. */
-    async setPort(p) {
-      try { await reader?.cancel(); } catch {}
-      try { writer.releaseLock(); } catch {}
+    /** Let go of the port (reader and writer), keeping /dev in Linux; attach() gives it a port again. */
+    async detach() {
+      const old = reader;
+      port = null;                                    // first: the read loop must not take the old port again
+      // releaseLock, not cancel: the pending read fails and the stream stays usable for whoever takes the port next
+      try { old?.releaseLock(); } catch {}
+      await nap(10);
+      try { writer?.releaseLock(); } catch {}
+      writer = null;
+    },
+    attach(p) {
       port = p;
       writer = port.writable.getWriter();
+    },
+    /** Carry on with another (re)opened port: the same device plugged back in. Linux keeps its /dev node. */
+    async setPort(p) {
+      await this.detach();
+      this.attach(p);
       log(`${device}: the device is back`);
     },
     async close() {

@@ -6,6 +6,7 @@ import { createKernel, wispBackend, DEFAULT_WISP_SERVERS } from "../unkernel/web
 import { SimSerialPort, SO101_JOINTS } from "../src/so101-sim.mjs";
 import { startSerialBridge, GUEST_SETUP } from "../src/bridge.mjs";
 import { FrameParser, INST, STS } from "../src/feetech.mjs";
+import { FeetechBus } from "../src/bus-client.mjs";
 import { LESSON_FILES } from "./workspace.mjs";
 
 // Paths relative to this module, so the pages work from any directory (a dev server, GitHub Pages, a USB stick).
@@ -160,7 +161,8 @@ export function createRuntime(hooks = {}) {
   // bufferSize: the browser's receive buffer. At 1 Mbps a busy page lets 4 KB overflow (a BufferOverrunError, the
   // reply lost); 64 KB rides out a long pause.
   async function openRobot(src, baud) {
-    if (src === "serial" || src === "serial2" || src === "device") {
+    if (src === "serial2") return openTwoArms();
+    if (src === "serial" || src === "device") {
       if (!("serial" in navigator)) throw new Error("이 브라우저에는 Web Serial이 없습니다(Chrome·Edge 필요, HTTPS 또는 localhost 주소).");
       const p = await navigator.serial.requestPort();
       await openPort(p, src === "device" ? Number(baud) : 1_000_000);
@@ -170,6 +172,67 @@ export function createRuntime(hooks = {}) {
     const p = new SimSerialPort({ latencyMs: 1 });
     await p.open();
     return p;
+  }
+
+  // Two arms at once. Chrome's port chooser picks one port at a time, but ports this site was allowed before
+  // ("Paired") open without asking: so both open together, and the chooser appears only for what is missing (the
+  // first time on a computer; pick one, then the other in a second chooser). Which is which is found from the
+  // motors' supply voltage: the follower runs on its power adapter (7.4 or 12 V), the leader on USB's 5 V.
+  async function openTwoArms() {
+    if (!("serial" in navigator)) throw new Error("이 브라우저에는 Web Serial이 없습니다(Chrome·Edge 필요, HTTPS 또는 localhost 주소).");
+    let ports = (await navigator.serial.getPorts()).slice(0, 2);
+    if (ports.length < 2) {
+      H.say(ports.length ? "허용된 포트가 하나뿐입니다. 나머지 팔의 포트를 고르세요." : "포트 선택 창에서 팔 하나를 고르세요 (다음 창에서 나머지 하나).");
+      const p = await navigator.serial.requestPort();
+      if (!ports.includes(p)) ports.push(p);
+    }
+    if (ports.length < 2) {
+      try {
+        H.say("이제 나머지 팔의 포트를 고르세요.");
+        const p = await navigator.serial.requestPort();
+        if (!ports.includes(p)) ports.push(p);
+      } catch { /* no second click allowed here, or cancelled: the leader can come later from its button */ }
+    }
+    const opened = [];
+    for (const p of ports) {                          // a port allowed before but not plugged in now fails to open
+      try { await openPort(p, 1_000_000); opened.push(p); } catch (e) { H.say(`포트 하나를 열지 못했습니다 (${e.name}): 꽂혀 있는지 확인하세요.`); }
+    }
+    ports = opened;
+    if (!ports.length) throw new Error("연결된 로봇 팔을 열지 못했습니다. USB를 확인하고 다시 시작하세요.");
+    watchUsb();
+    if (ports.length < 2) {
+      H.say("팔 하나만 연결했습니다. 시작한 뒤 '🦾 리더 팔 연결'로 두 번째 팔을 연결하세요.");
+      return ports[0];
+    }
+    const volts = [];
+    for (const p of ports) volts.push(await supplyVolts(p));
+    let [follower, leader] = ports;
+    if (volts[1] > volts[0] + 0.8) [follower, leader] = [ports[1], ports[0]];
+    const known = volts.every((v) => v > 0) && Math.abs(volts[0] - volts[1]) > 0.8;
+    const vf = volts[ports.indexOf(follower)], vl = volts[ports.indexOf(leader)];
+    H.say(known
+      ? `두 팔 연결: 팔로워 = 전원 ${vf.toFixed(1)} V 쪽, 리더 = ${vl.toFixed(1)} V 쪽 (모터 전압으로 자동 구분).`
+      : `두 팔을 열었지만 전압으로 구분하지 못했습니다 (${volts.map((v) => v ? `${v.toFixed(1)} V` : "응답 없음").join(", ")}). ` +
+        "'로봇 진단'으로 확인하고, 반대면 '⇄ 리더·팔로워 바꾸기'를 누르세요.");
+    rt.pendingLeader = leader;
+    return follower;
+  }
+
+  // the highest Present_Voltage among motors 1..6 (volts), or 0 when nothing answers
+  async function supplyVolts(port) {
+    const bus = new FeetechBus(port, { timeoutMs: 60 });
+    await bus.start();
+    let best = 0;
+    try {
+      for (const id of [1, 2, 3, 4, 5, 6]) {
+        const v = await bus.read(id, "Present_Voltage");
+        if (v != null) best = Math.max(best, v / 10);
+      }
+    } finally {
+      await bus.stop();
+      await new Promise((res) => setTimeout(res, 30));
+    }
+    return best;
   }
 
   async function openPort(p, baudRate) {
@@ -213,15 +276,28 @@ export function createRuntime(hooks = {}) {
   }
 
   /** The second arm: the leader, as /dev/ttyACM1 (lesson 12 drives the follower from it). On a click. */
-  rt.connectLeader = async () => {
+  rt.connectLeader = async (given) => {
     if (!rt.vm || !rt.source?.startsWith("serial")) throw new Error("먼저 실제 SO-101(팔로워)로 시작하세요");
     if (rt.leader) return rt.leader;
-    const p = await navigator.serial.requestPort();
-    if (p === rt.port) throw new Error("팔로워로 이미 연결한 포트입니다. 다른 포트(리더 팔)를 고르세요.");
-    await openPort(p, 1_000_000);
+    let p = given;
+    if (!p) {
+      p = (await navigator.serial.getPorts()).find((x) => x !== rt.port) ?? await navigator.serial.requestPort();
+      if (p === rt.port) throw new Error("팔로워로 이미 연결한 포트입니다. 다른 포트(리더 팔)를 고르세요.");
+      await openPort(p, 1_000_000);
+    }
     rt.leader = await startSerialBridge(rt.vm, p, { vsockPort: 5601, device: "/dev/ttyACM1", log: (m) => H.say(m) });
-    H.say(`리더 팔 연결: /dev/ttyACM1 (USB ${JSON.stringify(p.getInfo?.() ?? {})}). '로봇 진단' 레슨으로 두 팔을 확인해 보세요.`);
+    H.say("리더 팔 연결: /dev/ttyACM1. '11 로봇 진단'으로 두 팔을 확인한 뒤 '12 리더 팔로 조종하기'를 실행해 보세요.");
     return rt.leader;
+  };
+
+  /** The arms were the other way round: the follower's port goes to /dev/ttyACM1 and the leader's to /dev/ttyACM0. */
+  rt.swapArms = async () => {
+    if (!rt.leader) throw new Error("두 팔이 모두 연결돼 있어야 합니다");
+    const f = rt.bridge.port, l = rt.leader.port;
+    await rt.bridge.detach(); await rt.leader.detach();
+    rt.bridge.attach(l); rt.leader.attach(f);
+    rt.port = l;
+    H.say("리더와 팔로워를 바꿨습니다: 지금 /dev/ttyACM0 = 팔로워, /dev/ttyACM1 = 리더. '로봇 진단'으로 다시 확인해 보세요.");
   };
 
   // opts.port: a port the page made itself (the physics lab's PhysicsSerialPort), opened here
@@ -291,6 +367,7 @@ export function createRuntime(hooks = {}) {
 
       P.end(true, installed);
       rt.source = src; rt.hasLeRobot = prebuilt;
+      if (rt.pendingLeader) { await rt.connectLeader(rt.pendingLeader); rt.pendingLeader = null; }
       H.state("준비 완료", "ok");
       window.h3 = { vm: rt.vm, bridge: rt.bridge, port: rt.port };          // for the console and automated tests
       return true;
