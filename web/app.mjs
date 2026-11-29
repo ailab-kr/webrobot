@@ -424,7 +424,9 @@ async function boot() {
     $("source3d").textContent = { sim: "시뮬레이터", serial: "실제 SO-101", serial2: "실제 SO-101 (팔로워)", device: "기타 장치" }[src];
     $("leaderBtn").hidden = src !== "serial2";
     renderLessonCard();
-    if (src === "serial2") say("팔로워 팔 연결 완료. 이제 위쪽 '🦾 리더 팔 연결'을 눌러 두 번째 포트(리더 팔)를 고르세요.");
+    if (src === "serial2") leaderButton();
+    if (src === "serial2" && !rt.leader) say("팔로워 팔 연결 완료. 이제 위쪽 '🦾 리더 팔 연결'을 눌러 두 번째 포트(리더 팔)를 고르세요.");
+    else if (src === "serial2") say("두 팔 준비 완료. '11 로봇 진단'으로 확인한 뒤 '12 리더 팔로 조종하기'를 실행해 보세요.");
     else if (src === "device") say("기타 장치: /dev/ttyACM0 를 Python(pyserial)이나 리눅스 명령으로 쓰세요. 예: python3 -c \"import serial; s=serial.Serial('/dev/ttyACM0'); print(s.readline())\"");
     else say("준비 완료. 왼쪽 탐색기에서 레슨을 고르고 ▶ 실행(F5)을 누르세요. 코드를 고쳐서 다시 실행해도 됩니다.");
   } else {
@@ -434,14 +436,26 @@ async function boot() {
   return ok;
 }
 $("boot").onclick = () => boot();
+// one button: connect the leader while it is missing; then swap the two arms' roles if they came the wrong way
+function leaderButton() {
+  const both = !!rt.leader;
+  $("leaderBtn").textContent = both ? "⇄ 리더·팔로워 바꾸기" : "🦾 리더 팔 연결";
+  $("leaderBtn").title = both ? "진단에서 두 팔이 반대로 잡혔으면 눌러 바꿉니다 (/dev/ttyACM0 = 팔로워, /dev/ttyACM1 = 리더)"
+    : "두 번째 팔(사람이 손으로 움직이는 리더 팔)을 /dev/ttyACM1 로 연결";
+  if (both) $("source3d").textContent = "실제 SO-101 (리더 + 팔로워)";
+}
 $("leaderBtn").onclick = async () => {
   try {
-    await rt.connectLeader();
-    $("leaderBtn").textContent = "✓ 리더 팔"; $("leaderBtn").disabled = true;
-    $("source3d").textContent = "실제 SO-101 (리더 + 팔로워)";
-    say("리더 팔 연결 완료 (/dev/ttyACM1). '11 로봇 진단'으로 두 팔을 확인한 뒤 '12 리더 팔로 조종하기'를 실행해 보세요.");
+    if (rt.leader) {
+      if (rt.busy) return say("실행 중인 프로그램을 먼저 멈추세요 (■ 정지).");
+      await rt.swapArms();
+    } else {
+      await rt.connectLeader();
+      say("리더 팔 연결 완료 (/dev/ttyACM1). '11 로봇 진단'으로 두 팔을 확인한 뒤 '12 리더 팔로 조종하기'를 실행해 보세요.");
+    }
+    leaderButton();
   } catch (e) {
-    if (!/No port selected/.test(String(e))) say(`리더 팔을 연결하지 못했습니다: ${e.message}`);
+    if (!/No port selected/.test(String(e))) say(`리더 팔: ${e.message}`);
   }
 };
 $("welcomeStart").onclick = () => boot();
