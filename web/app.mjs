@@ -148,7 +148,13 @@ const toDeg = (steps) => ((steps - 2048) / 4096) * 360;
 let view = null;
 import("./arm3d.mjs").then(({ createArm3D }) => { view = createArm3D($("view")); window.webrobotView = view; })
   .catch((e) => { $("viewFail").style.display = "flex"; console.error("3D view:", e); });
-$("clearTrail").onclick = () => { view?.clearTrail(); view?.clearCloud(); };
+$("clearTrail").onclick = () => { view?.clearTrail(); view?.clearCloud(); view?.setTargets([]); showBanner(""); };
+/** The big caption over the 3D view: "TITLE|BIG|SMALL" (any part may be empty); "" hides it. */
+function showBanner(text) {
+  const el = $("viewBanner"), [title = "", big = "", small = ""] = text.split("|");
+  el.hidden = !text;
+  el.innerHTML = `<div class="t">${esc(title)}</div><div class="b">${esc(big)}</div><div class="s">${esc(small)}</div>`;
+}
 $("resetScene").onclick = () => view?.resetScene();
 $("resetCam").onclick = () => view?.resetCamera();
 
@@ -426,7 +432,8 @@ async function runFile() {
   if (l?.needs === "lerobot" && !hasLeRobot) return say("이 레슨은 WebRobot 이미지(LeRobot 포함)에서만 실행됩니다.");
   if (real && (l ? l.moves : true) && !confirm("실제 로봇팔이 움직일 수 있습니다. 각 관절은 시작 자세에서 최대 ±25°까지만, 절반 속도로 움직이고 끝나면 처음 자세로 돌아가 힘을 풉니다.\n\n팔 주변을 비웠나요?")) return;
   editor?.clearError();
-  view?.clearTrail(); view?.clearCloud(); view?.setTrailMode("fade");     // each run draws its own path
+  view?.clearTrail(); view?.clearCloud(); view?.setTargets([]); showBanner("");
+  view?.setTrailMode("fade");                                              // each run draws its own path
   const [dir, name] = p.split("/");
   const sync = ws.syncScript();
   // exec: python replaces the shell, so ■ 정지 (SIGINT) reaches it and `with Arm()` still parks the arm
@@ -434,14 +441,18 @@ async function runFile() {
   const end = await runExclusive(`${sync} && cd ~/ws/${dir} && exec env PYTHONPATH=$HOME/ws/lessons WEBROBOT_REAL=${real ? 1 : 0} python3 -u ${name}`, {
     label: `python3 ${p}${ws.edited(p) ? "   (수정한 코드)" : ""}`,
     onLine: (line) => {
-      // so101.view(): "@@view clear | reset | trail rainbow|fade|off | cloud VOX X0 Y0 Z0 BASE64 | cloud off" steers
-      // the 3D view; not shown in the terminal
+      // so101.view(): "@@view clear | reset | trail rainbow|fade|off | cloud VOX X0 Y0 Z0 BASE64 | cloud off |
+      // targets x,y,z;x,y,z | target K idle|next|hit|miss | banner TITLE|BIG|SMALL" steers the 3D view; not shown in
+      // the terminal
       const v = line.match(/^@@view (\w+)(?: (.*))?/);
       if (v) {
         const arg = (v[2] || "").trim();
         if (v[1] === "clear") view?.clearTrail();
         else if (v[1] === "reset") view?.resetScene();
         else if (v[1] === "trail") view?.setTrailMode(arg);
+        else if (v[1] === "targets") view?.setTargets(arg ? arg.split(";").map((p) => p.split(",").map(Number)) : []);
+        else if (v[1] === "target") { const [k, state] = arg.split(" "); view?.markTarget(+k, state); }
+        else if (v[1] === "banner") showBanner(arg);
         else if (v[1] === "cloud") {
           const [vox, x0, y0, z0, data] = arg.split(" ");
           if (!data) view?.clearCloud();

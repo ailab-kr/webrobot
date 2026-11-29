@@ -17,7 +17,7 @@ SO-101 ─USB─▶ Chrome(Web Serial) ─▶ 브리지(JS) ─▶ vsock ─▶ 
 
 > **상태: 시제품.** 아래 결과는 모두 Feetech 통신을 바이트 단위까지 흉내 내는 **SO-101 시뮬레이터**로 확인했습니다. Node와 헤드리스 Chromium(실제 페이지) 양쪽에서 돌렸습니다. **실제 로봇팔로는 아직 돌려 보지 않았고**, Web Serial은 사람이 장치를 골라야 합니다. [아직 확인하지 않은 것](#아직-확인하지-않은-것)을 먼저 읽어 주세요.
 
-**바로 써 보기: <https://ailab-kr.github.io/webrobot/>** (크롬·엣지). 로봇팔이 없으면 시뮬레이터를 고르세요.
+**바로 써 보기: <https://ailab-kr.github.io/webrobot/>** (크롬·엣지). 3D 팔이 마우스를 따라오는 소개 페이지이고, 앱은 [`app.html`](https://ailab-kr.github.io/webrobot/app.html)입니다. 로봇팔이 없으면 시뮬레이터를 고르세요.
 
 ## 왜 만드나
 
@@ -40,7 +40,7 @@ SO-101 ─USB─▶ Chrome(Web Serial) ─▶ 브리지(JS) ─▶ vsock ─▶ 
 | 7 | 가르치고 따라 하기 | 시범 데이터: LeRobot이 모방 학습용 데이터셋을 모으는 방식 |
 | 8 | LeRobot으로 연결 | 같은 팔을 LeRobot의 `SerialMotorsBus`로 |
 | 9 | 로봇 쇼 | 5막 종합 공연: 키프레임, 사인 함수 댄스, 역기구학으로 그린 무지개 나선과 꽃, 상자 묘기, 인사. Python에서 `view()`로 3D 화면을 조종 |
-| 10 | GPU로 계산하기 | 손끝이 닿는 공간: 자세 1,258만 개를 순기구학으로 계산. 순수 Python, numpy, GPU(GLSL 셰이더)로 속도를 비교하고, 결과를 3D 점구름으로 표시 |
+| 10 | GPU 두뇌 대결 | 공이 빛나면 팔이 손끝으로 터치합니다. 역기구학 공식 없이 공마다 자세 1,258만 개를 모두 계산(순기구학)해 가장 가까운 것을 고릅니다. numpy 뇌와 GPU(GLSL 셰이더) 뇌가 15초씩 겨루고, 3D 화면에 공과 점수가 보입니다 |
 
 레슨들은 [`so101.py`](guest/lessons/so101.py)를 함께 씁니다. 서보 스텝 대신 각도, 부드러운 이동, 3D 화면과 같은 치수로 계산하는 `ik()`/`fk()`가 들어 있습니다. 시뮬레이터에서 토크가 꺼져 있으면 관절 슬라이더로 실제 팔을 손으로 움직이듯 옮길 수 있습니다. **■ 정지**는 레슨을 중단하고, 그래도 팔은 처음 자세로 돌아간 뒤 힘을 풉니다. 실제 팔에서는 움직이는 레슨이 먼저 확인을 받고, 각 관절을 시작 자세에서 ±25° 안에서 절반 속도로만 움직입니다. 시뮬레이터의 각도가 실제 팔의 캘리브레이션과 다르기 때문입니다.
 
@@ -48,14 +48,14 @@ SO-101 ─USB─▶ Chrome(Web Serial) ─▶ 브리지(JS) ─▶ vsock ─▶ 
 
 브라우저에 WebGPU가 있으면 페이지는 unkernel의 `vk` 옵션으로 리눅스를 켭니다. 그러면 리눅스에 Vulkan 1.2 장치 `kwvk (WebGPU)`가 생기고, 그 호출은 페이지의 WebGPU 장치에서 실행됩니다(SPIR-V 셰이더는 WGSL로 바뀜). 그래서 보통의 리눅스 GPU 도구가 탭 안에서 돌아갑니다. 이미지에는 Vulkan 로더, `glslangValidator`, 그리고 계산 셰이더 하나를 저장 버퍼에 돌리는 작은 Vulkan 프로그램 `gpu_run`([`guest/tools/gpu_run.c`](guest/tools/gpu_run.c))이 들어 있습니다. [`gpu.py`](guest/lessons/gpu.py)는 이를 Python에서 쓰게 해 줍니다. GLSL 코드와 numpy 배열을 넣으면 numpy 배열이 나옵니다. Vulkan 프로그램을 시작하기 전에는 GPU 관련 파일을 아무것도 내려받지 않습니다.
 
-레슨 10의 자세 1,258만 개 계산을 측정한 결과입니다.
+레슨 10을 측정한 결과입니다. 공 하나에 자세 1,258만 개를 찾는 시간과, 15초 동안 터치한 공의 수입니다(터치마다 0.6초 이동 포함).
 
-| 브라우저, GPU | 순수 Python(추정) | numpy | GPU 호출 전체 | 그중 셰이더 |
-|---|---|---|---|---|
-| Windows의 Chrome 158, AMD Radeon 780M(내장 그래픽) | 291초 | 5.8초 | 0.07~0.11초 | 13ms |
-| 헤드리스 Chromium, SwiftShader(그래픽 칩 없이 CPU로 하는 WebGPU) | 288초 | 5.8초 | 0.15초 | 85ms |
+| 브라우저, GPU | 순수 Python(추정) | numpy | GPU 호출 전체 | 그중 셰이더 | 공: numpy 대 GPU |
+|---|---|---|---|---|---|
+| Windows의 Chrome 158, AMD Radeon 780M(내장 그래픽) | 257초 | 4.1초 | 0.05초 | 10ms | 4 대 23 |
+| 헤드리스 Chromium, SwiftShader(그래픽 칩 없이 CPU로 하는 WebGPU) | 268초 | 6.7초 | 0.9초 | 590ms | 2~3 대 11~12 |
 
-셰이더의 복셀 개수는 numpy와 99.98~100% 일치합니다. 나머지는 복셀 경계에 걸친 자세로, 소수점 정밀도 차이 때문입니다. 셰이더 컴파일은 처음 한 번 약 1.4초 걸리고 그다음부터는 저장된 것을 씁니다. GPU 호출 시간의 대부분은 에뮬레이션 중인 리눅스에서 `gpu_run`을 시작하는 데 들고, 셰이더 자체는 작은 부분입니다. WebGPU가 없으면 레슨이 그렇게 알리고 numpy로만 계산합니다.
+GPU는 numpy와 같은 가장 가까운 자세를 찾습니다. GPU 스레드 하나가 (shoulder pan, shoulder lift) 한 쌍을 맡아 나머지를 반복하므로 기다릴 동기화가 없습니다. 셰이더 컴파일은 처음 한 번 약 1.4초 걸리고(시간 재기 전), 그다음부터는 저장된 것을 씁니다. GPU 호출 시간의 대부분은 에뮬레이션 중인 리눅스에서 `gpu_run`을 시작하는 데 듭니다. WebGPU가 없으면 레슨이 그렇게 알리고 numpy 라운드만 합니다.
 
 ## 지금 되는 것 (2026-11-28)
 
@@ -70,7 +70,7 @@ SO-101 ─USB─▶ Chrome(Web Serial) ─▶ 브리지(JS) ─▶ vsock ─▶ 
 | 정적 호스팅처럼 제공(GitHub Pages처럼 COOP/COEP 헤더 없음) | `NO_COI=1 npm run test:web` | 위 항목 모두 통과 |
 | 레슨 8개를 시뮬레이터로 실행, `ik()`와 `fk()` 일치 | `npm run test:lessons` | 모두 끝까지 실행. IK/FK 최대 오차 1e-14cm |
 | 페이지의 3D 화면과 레슨(헤드리스 Chromium) | `npm run test:web` | 고친 코드가 실행됨, 두 번 눌러도 한 번만 실행, 슬라이더로 팔 이동, 하트 그리기, 상자가 목표에 놓임, ■ 정지 시 팔이 돌아가고 토크 해제 |
-| 리눅스에서 GPU 쓰기: WebGPU를 Vulkan으로 (2026-11-29) | `npm run test:web` (SwiftShader), Windows의 Chrome + AMD Radeon 780M | `vulkaninfo`에 `kwvk (WebGPU)`가 보임. 레슨 10의 셰이더 결과가 numpy와 일치하고 40~80배 빠름 |
+| 리눅스에서 GPU 쓰기: WebGPU를 Vulkan으로 (2026-11-29) | `npm run test:web` (SwiftShader), Windows의 Chrome + AMD Radeon 780M | `vulkaninfo`에 `kwvk (WebGPU)`가 보임. 레슨 10의 셰이더가 numpy와 같은 자세를 찾고, AMD GPU에서 약 80배 빠름 |
 | 이미지의 파일 소유자와 권한 (2026-11-29) | `test/image.e2e.mjs` | 사용자가 `sudo`를 쓸 수 있음 (이전 이미지는 Windows 드라이브에서 풀면서 이 정보가 사라졌음) |
 
 브리지를 거친 왕복 시간은 핑이 중앙값 1.5ms·p99 3.2ms, 6개 서보 동기 읽기가 2.4ms·4.3ms입니다. 루프 속도를 막는 것은 브리지가 아니라, unkernel이 aarch64 CPU를 에뮬레이션하며 돌리는 Python입니다.

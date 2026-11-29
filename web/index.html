@@ -73,6 +73,12 @@
   #viewTools { position:absolute; top:8px; right:8px; display:flex; gap:4px; }
   #viewTools button { padding:2px 8px; font-size:12px; background:#161b22d0; backdrop-filter:blur(4px); }
   #tipInfo { position:absolute; left:8px; top:8px; font:12px ui-monospace, Consolas, monospace; background:#0b0f14c0; padding:2px 7px; border-radius:5px; pointer-events:none; }
+  #viewBanner { position:absolute; left:50%; top:44px; transform:translateX(-50%); min-width:230px; max-width:90%; text-align:center; background:#0b0f14d0; backdrop-filter:blur(4px); border:1px solid #30363d; border-radius:10px; padding:8px 18px 10px; pointer-events:none; }
+  #viewBanner[hidden] { display:none; }
+  #viewBanner .t { font-size:13px; color:var(--dim); }
+  #viewBanner .b { font-size:26px; font-weight:700; line-height:1.25; white-space:pre-line; }
+  #viewBanner .s { font-size:12.5px; color:var(--dim); }
+  #viewBanner .t:empty, #viewBanner .s:empty { display:none; }
   #viewHint { position:absolute; left:10px; bottom:6px; font-size:11.5px; color:var(--dim); pointer-events:none; text-shadow:0 1px 2px #000; }
   #viewFail { position:absolute; inset:0; display:none; align-items:center; justify-content:center; color:var(--dim); text-align:center; padding:20px; }
   #welcome { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:radial-gradient(ellipse at center, #0b0f14d8 0%, #0b0f14f0 70%); padding:18px; }
@@ -197,7 +203,7 @@
 </head>
 <body>
 <header>
-  <h1>Web<span>Robot</span></h1>
+  <h1><a href="./" title="WebRobot 소개" style="color:inherit;text-decoration:none;font-size:inherit">Web<span>Robot</span></a></h1>
   <select id="source" title="로봇 연결 방식" aria-label="로봇 연결 방식">
     <option value="sim">시뮬레이터 SO-101 (로봇 없음)</option>
     <option value="serial">실제 SO-101 (USB, Web Serial)</option>
@@ -219,6 +225,7 @@
     <div id="viewWrap">
       <div id="view"></div>
       <div id="tipInfo">끝점 —</div>
+      <div id="viewBanner" hidden></div>
       <div id="viewTools">
         <button id="clearTrail" title="끝점 궤적 지우기">궤적 지우기</button>
         <button id="resetScene" title="상자를 처음 자리로">⟲ 상자</button>

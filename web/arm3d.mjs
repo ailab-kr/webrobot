@@ -21,8 +21,13 @@ const CONTACT_DEG = 29;                                                    // ja
 const rad = (d) => (d * Math.PI) / 180;
 const robot = (x, y, z) => new THREE.Vector3(x, z, -y);
 
-export function createArm3D(container) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "low-power" });
+/**
+ * opts.showcase: for the landing page. A transparent background (the page shows through), no table props (cube,
+ * pad, grid, axes), no zoom or pan (the page scrolls), and the camera in front of the arm.
+ */
+export function createArm3D(container, opts = {}) {
+  const show = !!opts.showcase;
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: show, powerPreference: show ? "high-performance" : "low-power" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -32,8 +37,10 @@ export function createArm3D(container) {
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0b0f14);
-  scene.fog = new THREE.Fog(0x0b0f14, 120, 260);
+  if (!show) {
+    scene.background = new THREE.Color(0x0b0f14);
+    scene.fog = new THREE.Fog(0x0b0f14, 120, 260);
+  }
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.55;
@@ -43,7 +50,15 @@ export function createArm3D(container) {
   controls.maxPolarAngle = Math.PI / 2 - 0.04;
   controls.minDistance = 22; controls.maxDistance = 170;
   // from the robot's front-right, so it faces the viewer and what it draws on the plane in front of it is readable
-  const resetCamera = () => { camera.position.set(66, 34, 34); controls.target.set(8, 12, 0); controls.update(); dirty = true; };
+  const resetCamera = () => {
+    if (show) { camera.position.set(78, 40, 66); controls.target.set(6, 17, 0); }
+    else { camera.position.set(66, 34, 34); controls.target.set(8, 12, 0); }
+    controls.update(); dirty = true;
+  };
+  if (show) {
+    Object.assign(controls, { enableZoom: false, enablePan: false, enableDamping: true, rotateSpeed: 0.5 });
+    controls.minPolarAngle = 0.9; controls.maxPolarAngle = 1.45; controls.minAzimuthAngle = -0.2; controls.maxAzimuthAngle = 1.6;
+  }
 
   // light: a key light with soft shadows, a cool rim, and the room environment for reflections
   scene.add(new THREE.HemisphereLight(0xcfe0ff, 0x16181c, 0.55));
@@ -119,6 +134,13 @@ export function createArm3D(container) {
   scene.add(pad);
   const cube = box(CUBE, CUBE, CUBE, new THREE.MeshStandardMaterial({ color: 0xf0883e, roughness: 0.45 }), 0.25);
   scene.add(cube);
+  if (show) {
+    for (const o of [table, grid, pad, cube]) o.visible = false;
+    const catcher = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.ShadowMaterial({ opacity: 0.38 }));
+    catcher.rotation.x = -Math.PI / 2; catcher.receiveShadow = true;
+    scene.add(catcher);
+  }
+  if (show) scene.children.filter((o) => o.type === "ArrowHelper").forEach((o) => { o.visible = false; });
   const cubeState = { held: false, falling: 0, onTarget: false };
   function resetScene() {
     scene.attach(cube);
@@ -222,6 +244,31 @@ export function createArm3D(container) {
     dirty = true;
   }
 
+  // ---- target balls (lesson 10: touch them): idle (dim), next (yellow, pulsing), hit (green), miss (red) ----
+  const BALL = { idle: [0x58a6ff, 0.16], next: [0xffd33d, 1], hit: [0x3fb950, 1], miss: [0xf85149, 1] };
+  let balls = [];
+  function setTargets(points) {
+    for (const b of balls) { scene.remove(b); b.material.dispose(); }
+    balls = points.map(([x, y, z]) => {
+      const b = new THREE.Mesh(ballGeo, new THREE.MeshStandardMaterial({ transparent: true, roughness: 0.3 }));
+      b.position.copy(robot(x, y, z));
+      scene.add(b);
+      return b;
+    });
+    balls.forEach((_, k) => markTarget(k, "idle"));
+    dirty = true;
+  }
+  const ballGeo = new THREE.SphereGeometry(1.3, 24, 16);
+  function markTarget(k, state) {
+    const b = balls[k], [color, opacity] = BALL[state] || BALL.idle;
+    if (!b) return;
+    b.userData.state = state;
+    b.material.color.set(color); b.material.emissive.set(color); b.material.emissiveIntensity = state === "idle" ? 0.15 : 0.6;
+    b.material.opacity = opacity;
+    b.scale.setScalar(state === "idle" ? 0.5 : 1);
+    dirty = true;
+  }
+
   // ---- pose: target (from the bus) and shown (eased toward it) ----
   const target = [0, 0, 0, 0, 0, 0], shown = [0, 0, 0, 0, 0, 0];
   function apply(q) {
@@ -274,7 +321,7 @@ export function createArm3D(container) {
     dirty = true;
   }).observe(container);
 
-  const tipWorld = new THREE.Vector3();
+  const tipWorld = new THREE.Vector3(), ray = new THREE.Raycaster();
   function frame(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     let moved = false;
@@ -291,6 +338,10 @@ export function createArm3D(container) {
       addTrail(tipWorld);
       dirty = true;
     }
+    for (const b of balls) {
+      if (b.userData.state === "next") { b.scale.setScalar(1 + 0.25 * Math.sin(now / 120)); dirty = true; }
+    }
+    if (show && controls.update()) dirty = true;           // damping keeps easing after a drag
     if (dirty) { renderer.render(scene, camera); dirty = false; }
     requestAnimationFrame(frame);
   }
@@ -304,12 +355,22 @@ export function createArm3D(container) {
     /** The six joint angles in degrees (shoulder_pan .. gripper). */
     setJoints(deg) { for (let i = 0; i < 6; i++) target[i] = deg[i]; },
     clearTrail, resetScene, resetCamera, setCloud, clearCloud,
+    /** Target balls at [[x, y, z], ...] cm (robot coordinates); [] removes them. markTarget(k, "idle|next|hit|miss"). */
+    setTargets, markTarget,
+    /** Where the pointer (normalised device coordinates, -1..1) meets the upright plane x = planeX cm: robot (x, y, z). */
+    pointOnPlane(ndcX, ndcY, planeX) {
+      ray.setFromCamera(new THREE.Vector2(ndcX, ndcY), camera);
+      const p = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(1, 0, 0), -planeX), new THREE.Vector3());
+      return p ? { x: p.x, y: -p.z, z: p.y } : null;
+    },
+    renderer,
     /** "fade" (blue, older points darker), "rainbow" (each new point its own hue), or "off" (no new points). */
     setTrailMode(mode) { trailMode = ["rainbow", "off"].includes(mode) ? mode : "fade"; },
     /** The gripper tip in robot coordinates (cm), and the cube: for the page and the tests. */
     get state() {
       return {
         tip: { x: tipWorld.x, y: -tipWorld.z, z: tipWorld.y }, trail: trailN, cloud: cloud ? cloud.geometry.attributes.position.count : 0,
+        targets: balls.map((b) => b.userData.state),
         cube: { x: cube.getWorldPosition(v).x, y: -v.z, z: v.y, held: cubeState.held, onTarget: cubeState.onTarget },
       };
     },

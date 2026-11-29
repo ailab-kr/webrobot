@@ -31,7 +31,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p site/distros
-          cp web/index.html site/index.html
+          cp web/landing.html site/index.html
+          cp web/index.html site/app.html
           cp -r web src guest site/
           cp -r node_modules/unkernel/dist site/unkernel
           # three.js: the two build files and the addons web/arm3d.mjs imports (they import only "three")
