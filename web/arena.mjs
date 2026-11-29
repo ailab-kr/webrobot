@@ -55,7 +55,7 @@ function resize() {
   camera.updateProjectionMatrix();
 }
 new ResizeObserver(resize).observe(view);
-renderer.setAnimationLoop(() => { orbit.update(); renderer.render(scene3, camera); });
+renderer.setAnimationLoop(() => { followStep(); orbit.update(); renderer.render(scene3, camera); });
 
 function material(o) {
   return new THREE.MeshStandardMaterial({ color: o.color || "#9aa4b2", roughness: 0.55, metalness: 0.1,
@@ -139,9 +139,40 @@ function renderMenu() {
     d.querySelector("b").textContent = m.title;
     d.querySelector(".gpu").textContent = m.gpu ? "GPU 추천" : "";
     d.querySelector("p").textContent = m.about;
-    d.onclick = () => { send({ type: "start", name: m.name }); setStatus("준비하는 중… (처음엔 1분쯤 걸릴 수 있어요)"); };
+    d.onclick = () => {
+      if (starting) return;
+      if (running && running !== m.name && viewers > 1 &&
+          !confirm(`지금 ${viewers}명이 '${current?.title || "다른 체험"}'을(를) 함께 보고 있어요. 모두의 화면이 '${m.title}'(으)로 바뀝니다. 바꿀까요?`)) return;
+      if (running === m.name) return;
+      send({ type: "start", name: m.name });
+      setStarting(m.title);
+    };
     return d;
   }));
+}
+
+// ---- starting: a run takes 5 to 60 s to build (Genesis compiles kernels the first time) ------------------
+let starting = null, startTimer = 0;
+function setStarting(title) {
+  starting = title ? { title, t0: performance.now() } : null;
+  $("menu").classList.toggle("busy", !!starting);
+  $("loading").hidden = !starting;
+  clearInterval(startTimer);
+  if (!starting) return;
+  const tick = () => {
+    const s = Math.round((performance.now() - starting.t0) / 1000);
+    $("loadingText").textContent = `'${starting.title}' 준비 중… ${s}초` + (s > 15 ? " (처음 한 번은 1분쯤 걸려요: 물리 엔진이 계산 코드를 만드는 중)" : "");
+  };
+  tick();
+  startTimer = setInterval(tick, 1000);
+}
+
+// ---- who else is watching: every page shares one run ------------------------------------------------------
+let viewers = 1;
+function setViewers(n) {
+  viewers = n;
+  $("viewers").textContent = `👥 ${n}명 함께 보는 중`;
+  $("viewers").title = "이 서버의 체험은 하나뿐이고, 접속한 모두가 같은 화면을 봅니다. 누가 바꾸면 모두에게 바뀌어요.";
 }
 
 function showRunning(on) {
@@ -165,21 +196,24 @@ function renderControls(list) {
         out.textContent = inp.value;
         clearTimeout(timer); timer = setTimeout(() => send({ type: "control", id: c.id, value: Number(inp.value) }), 60);
       };
+      inp.onchange = () => inp.blur();
     } else if (c.kind === "select") {
       d.innerHTML = `<label><span></span></label><select></select>`;
       const sel = d.querySelector("select");
       for (const [v, t] of c.options) sel.add(new Option(t, v));
       sel.value = c.value;
-      sel.onchange = () => send({ type: "control", id: c.id, value: sel.value });
+      // blur after a choice: a focused select would take the arrow keys meant for driving
+      sel.onchange = () => { send({ type: "control", id: c.id, value: sel.value }); sel.blur(); };
     } else if (c.kind === "toggle") {
       d.innerHTML = `<label><input type="checkbox"> <span></span></label>`;
       const cb = d.querySelector("input");
       cb.checked = !!c.value;
-      cb.onchange = () => send({ type: "control", id: c.id, value: cb.checked });
+      cb.onchange = () => { send({ type: "control", id: c.id, value: cb.checked }); cb.blur(); };
     } else {
       d.innerHTML = `<button></button>`;
-      d.querySelector("button").textContent = c.label;
-      d.querySelector("button").onclick = () => send({ type: "control", id: c.id, value: true });
+      const b = d.querySelector("button");
+      b.textContent = c.label;
+      b.onclick = () => { send({ type: "control", id: c.id, value: true }); b.blur(); };
     }
     const span = d.querySelector("label span");
     if (span) span.textContent = c.label;
@@ -216,7 +250,7 @@ function renderPanels(msg) {
       const t = document.createElement("i"); t.textContent = s; t.style.color = COLORS[i % COLORS.length];
       d.firstChild.append(t);
     });
-    charts.set(c.id, { canvas: d.querySelector("canvas"), names: c.series, series: new Map(c.series.map((s) => [s, []])), dirty: true });
+    charts.set(c.id, { canvas: d.querySelector("canvas"), names: c.series, x: c.x || "", series: new Map(c.series.map((s) => [s, []])), dirty: true });
     return d;
   }));
 }
@@ -228,7 +262,11 @@ function drawChart(ch) {
   const g = cv.getContext("2d");
   g.scale(devicePixelRatio, devicePixelRatio);
   const all = [...ch.series.values()].flat();
-  if (!all.length) return;
+  if (!all.length) {
+    g.fillStyle = "#6e7681"; g.font = "12px system-ui"; g.textAlign = "center";
+    g.fillText("데이터를 기다리는 중…", w / 2, h / 2 + 4);
+    return;
+  }
   let x0 = Math.min(...all.map((p) => p[0])), x1 = Math.max(...all.map((p) => p[0]));
   let y0 = Math.min(...all.map((p) => p[1])), y1 = Math.max(...all.map((p) => p[1]));
   if (y1 - y0 < 1e-6) { y0 -= 0.5; y1 += 0.5; }
@@ -242,6 +280,7 @@ function drawChart(ch) {
   }
   g.fillText(String(Math.round(x0 * 10) / 10), 34, h - 2);
   g.fillText(String(Math.round(x1 * 10) / 10), w - 40, h - 2);
+  if (ch.x) { g.textAlign = "center"; g.fillText(ch.x, (w + 34) / 2, h - 2); g.textAlign = "start"; }
   ch.names.forEach((n, i) => {
     const pts = ch.series.get(n);
     if (!pts.length) return;
@@ -263,7 +302,42 @@ function onKey(e, down) {
   const k = KEYMAP[e.key];
   if (!k) return;
   e.preventDefault();
-  if (keys[k] !== down) { keys[k] = down; send({ type: "keys", keys }); }
+  setKey(k, down);
+}
+function setKey(k, down) {
+  if (keys[k] === down) return;
+  keys[k] = down;
+  send({ type: "keys", keys });
+  document.querySelector(`#pad [data-k="${k}"]`)?.classList.toggle("on", down);
+}
+// the on-screen pad: hold a button to drive (touch screens, or without a keyboard)
+for (const b of document.querySelectorAll("#pad button")) {
+  const k = b.dataset.k;
+  b.onpointerdown = (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); setKey(k, true); };
+  b.onpointerup = b.onpointercancel = () => setKey(k, false);
+}
+
+// ---- view tools: back to the experience's view; follow the moving thing --------------------------------------
+let follow = null, followLast = null;
+$("viewReset").onclick = () => {
+  if (current?.camera) { camera.position.set(...current.camera.pos); orbit.target.set(...current.camera.lookat); }
+  follow = null; $("viewFollow").classList.remove("on");
+};
+$("viewFollow").onclick = () => {
+  follow = follow ? null : current?.follow;
+  followLast = null;
+  $("viewFollow").classList.toggle("on", !!follow);
+};
+function followStep() {
+  const t = follow && things.get(follow);
+  if (!t?.visible) return;
+  if (followLast) {                                 // move the camera with the thing, keeping the user's angle
+    const d = t.position.clone().sub(followLast);
+    camera.position.add(d); orbit.target.add(d);
+  } else {
+    orbit.target.copy(t.position);
+  }
+  followLast = t.position.clone();
 }
 addEventListener("keydown", (e) => onKey(e, true));
 addEventListener("keyup", (e) => onKey(e, false));
@@ -278,15 +352,20 @@ function handle(m) {
       renderMenu();
       showRunning(!!running);
       break;
-    case "started":
-      running = m.name; renderMenu(); setStatus("준비하는 중… (처음엔 1분쯤 걸릴 수 있어요)");
+    case "started":                                        // someone (maybe another page) started a run
+      running = m.name; renderMenu(); setStatus("");
+      setStarting(menu.find((x) => x.name === m.name)?.title || m.name);
       break;
     case "scene":
       if (!running) break;                                 // a stale scene from a run that has ended
       current = m;
+      setStarting(null);
       buildScene(m); renderControls(m.controls); renderPanels(m);
       $("about").textContent = m.about || "";
-      $("keyhint").hidden = !m.keys;
+      $("keyhint").hidden = $("pad").hidden = !m.keys;
+      $("viewFollow").hidden = !m.follow;
+      follow = null; $("viewFollow").classList.remove("on");
+      $("info").textContent = ""; $("info").hidden = true;
       showRunning(true);
       break;
     case "frame": {
@@ -294,9 +373,11 @@ function handle(m) {
         const t = things.get(id);
         if (t) { place(t, p); t.visible = true; }
       }
-      $("info").textContent = Object.entries(m.text || {}).map(([k, v]) => `${k}: ${v}`).join("\n");
+      const text = Object.entries(m.text || {}).map(([k, v]) => `${k}: ${v}`).join("\n");
+      $("info").textContent = text; $("info").hidden = !text;
       break;
     }
+    case "viewers": setViewers(m.n); break;
     case "point": {
       const ch = charts.get(m.chart);
       const s = ch?.series.get(m.series);
@@ -317,7 +398,11 @@ function handle(m) {
     case "controls": setControlValues(m.values); break;
     case "status": setStatus(m.text); break;
     case "ended":
-      running = null; current = null; renderMenu(); showRunning(false);
+      running = null; current = null; renderMenu(); showRunning(false); setStarting(null);
+      for (const k in keys) setKey(k, false);
+      $("pad").hidden = $("keyhint").hidden = $("viewFollow").hidden = true; $("info").hidden = true;
+      for (const t of things.values()) world.remove(t);
+      things.clear();
       if (m.code) setStatus(`체험이 멈췄어요 (코드 ${m.code}). 다시 골라 주세요.`); else setStatus("");
       break;
   }
@@ -335,12 +420,16 @@ function connect() {
   ws.onmessage = (e) => handle(JSON.parse(e.data));
   ws.onclose = () => {
     setConn("연결 끊김", "bad");
+    setStarting(null);
     $("connect").hidden = false;
     $("connErr").textContent = `${url} 에 연결하지 못했어요. 서버가 켜져 있는지, 주소가 맞는지 확인해 주세요.`;
   };
 }
 $("connectBtn").onclick = connect;
 $("connectBig").onclick = connect;
-$("back").onclick = () => send({ type: "stop" });
+$("back").onclick = () => {
+  if (viewers > 1 && !confirm(`지금 ${viewers}명이 함께 보고 있어요. 끝내면 모두의 체험이 끝납니다. 끝낼까요?`)) return;
+  send({ type: "stop" });
+};
 if (qs.get("server")) connect();
 window.webrobotArena = { handle, things, charts, get current() { return current; }, send };

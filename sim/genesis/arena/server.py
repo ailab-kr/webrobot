@@ -9,6 +9,7 @@ a crash in one does not take the server down. Every page sees the same run: it i
 WebSocket ws://HOST:PORT/ (JSON):
   server -> {"type":"menu", items: [{name, title, about, gpu}], running: name|null, backend}
   server -> whatever the experience sends (arena/common.py lists the messages), and {"type":"ended", name, code}
+  server -> {"type":"viewers", n} (pages connected), {"type":"controls", values} (a page moved a control: all show it)
   client -> {"type":"start", name} | {"type":"stop"} | {"type":"control", id, value} | {"type":"keys", keys}
 HTTP  /health, /meshes/<file>.stl (the SO-101's meshes, when the URDF is there)
 """
@@ -63,7 +64,7 @@ class Runner:
                 msg = json.loads(line)
             except json.JSONDecodeError:
                 continue
-            if msg.get("type") in ("scene", "point", "status"):
+            if msg.get("type") in ("scene", "point", "status", "controls"):
                 self.replay.append(msg)          # a page that joins later gets the scene and the charts so far
                 if len(self.replay) > 20000:
                     self.replay = self.replay[:1] + self.replay[-10000:]
@@ -116,6 +117,7 @@ async def main():
 
     async def session(ws):
         clients.add(ws)
+        send_all({"type": "viewers", "n": len(clients)})
         try:
             await ws.send(json.dumps({"type": "menu", "items": MENU, "running": runner.name, "backend": args.backend,
                                       "meshes": "/meshes/"}))
@@ -129,10 +131,18 @@ async def main():
                 elif t == "stop":
                     await runner.stop()
                     send_all({"type": "ended", "name": None, "code": 0})
-                elif t in ("control", "keys"):
+                elif t == "control":
+                    runner.tell(m)
+                    # every page shows the same run, so every page shows the moved slider too
+                    echo = {"type": "controls", "values": {m.get("id"): m.get("value")}}
+                    if runner.proc:
+                        runner.replay.append(echo)
+                    send_all(echo)
+                elif t == "keys":
                     runner.tell(m)
         finally:
             clients.discard(ws)
+            send_all({"type": "viewers", "n": len(clients)})
 
     async with websockets.serve(session, args.host, args.port, max_size=2 ** 22, process_request=http_files):
         print(f"arena: ws://{args.host}:{args.port}/  backend {args.backend}", flush=True)

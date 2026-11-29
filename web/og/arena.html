@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>og: arena</title>
+<!-- The social preview card for the Genesis arena (arena.html), 1200 x 630. tools/og.mjs renders it to og/arena.png.
+     Plain SVG and CSS (no emoji, no WebGL), so headless Chrome draws it the same everywhere. -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1200px; height: 630px; overflow: hidden; }
+  body { font-family: "Pretendard Variable", Pretendard, "Noto Sans CJK KR", "Noto Sans KR", sans-serif; color: #e6edf3; letter-spacing: -0.02em; position: relative;
+    background: radial-gradient(circle at 18% 20%, #2b1d52 0, transparent 46%), radial-gradient(circle at 85% 90%, #0f3550 0, transparent 50%), #0b0f14; }
+  body::before { content: ""; position: absolute; inset: 0; background: linear-gradient(#ffffff08 1px, transparent 1px) 0 0 / 40px 40px, linear-gradient(90deg, #ffffff08 1px, transparent 1px) 0 0 / 40px 40px; }
+  .copy { position: absolute; left: 70px; top: 70px; width: 470px; }
+  .kicker { display: inline-flex; gap: 8px; align-items: center; border: 2px solid #a371f7; color: #d2b8ff; font-weight: 800; font-size: 21px; padding: 7px 16px; border-radius: 999px; }
+  h1 { font-size: 80px; line-height: 1.05; font-weight: 900; letter-spacing: -0.045em; margin-top: 26px; }
+  h1 span { background: linear-gradient(90deg, #a371f7, #58a6ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  p { margin-top: 22px; font-size: 26px; color: #9aa7b4; font-weight: 600; line-height: 1.45; }
+  .tags { position: absolute; left: 70px; bottom: 70px; display: flex; gap: 10px; flex-wrap: wrap; width: 480px; }
+  .tags b { font-size: 21px; font-weight: 800; padding: 8px 16px; border-radius: 12px; background: #161b22; border: 2px solid #30363d; }
+  .grid { position: absolute; right: 60px; top: 60px; width: 560px; height: 510px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .tile { position: relative; border-radius: 22px; background: #161b22; border: 2px solid #30363d; overflow: hidden; }
+  .tile i { position: absolute; left: 14px; bottom: 12px; font-style: normal; font-size: 19px; font-weight: 800; background: #0b0f14d0; padding: 4px 11px; border-radius: 9px; }
+  .tile svg { position: absolute; inset: 0; }
+</style>
+</head>
+<body>
+<div class="copy">
+  <span class="kicker">WebRobot · Genesis World 물리 엔진</span>
+  <h1>Genesis<br><span>체험관</span></h1>
+  <p>드론을 조종하고, 자율주행 차를 만들고,<br>스스로 배우는 로봇을 지켜봐요</p>
+</div>
+<div class="tags"><b>PID 제어</b><b>강화학습</b><b>카메라 비전</b><b>따라 배우는 AI</b></div>
+
+<div class="grid">
+  <!-- 1. a drone holding its height, and the height chart settling -->
+  <div class="tile">
+    <svg viewBox="0 0 273 248">
+      <polyline points="16,150 40,95 60,175 80,118 100,150 120,136 140,146 165,141 200,143 257,143" fill="none" stroke="#ff7043" stroke-width="4" stroke-linejoin="round"/>
+      <line x1="16" y1="143" x2="257" y2="143" stroke="#ffffff40" stroke-width="2" stroke-dasharray="6 6"/>
+      <g transform="translate(150 70)">
+        <rect x="-62" y="-5" width="124" height="10" rx="5" fill="#3d5afe" transform="rotate(20)"/>
+        <rect x="-62" y="-5" width="124" height="10" rx="5" fill="#3d5afe" transform="rotate(-20)"/>
+        <rect x="-18" y="-13" width="36" height="26" rx="7" fill="#5c7cff"/>
+        <ellipse cx="-58" cy="-26" rx="26" ry="6" fill="#cfd8dc90"/><ellipse cx="58" cy="-26" rx="26" ry="6" fill="#cfd8dc90"/>
+        <ellipse cx="-58" cy="20" rx="26" ry="6" fill="#cfd8dc90"/><ellipse cx="58" cy="20" rx="26" ry="6" fill="#cfd8dc90"/>
+      </g>
+      <circle cx="150" cy="70" r="74" fill="none" stroke="#ff525255" stroke-width="2" stroke-dasharray="4 6"/>
+    </svg>
+    <i>드론 조종사 되기</i>
+  </div>
+  <!-- 2. the car on the oval track, and what its camera sees -->
+  <div class="tile">
+    <svg viewBox="0 0 273 248">
+      <rect x="28" y="34" width="218" height="140" rx="70" fill="none" stroke="#454b55" stroke-width="34"/>
+      <rect x="28" y="34" width="218" height="140" rx="70" fill="none" stroke="#fdd835" stroke-width="4"/>
+      <g transform="translate(206 168) rotate(-28)"><rect x="-22" y="-13" width="44" height="26" rx="6" fill="#e53935"/><circle cx="16" cy="0" r="4" fill="#212121"/></g>
+      <rect x="150" y="76" width="92" height="62" rx="8" fill="#0b0f14" stroke="#58a6ff" stroke-width="2"/>
+      <path d="M190 138 L 205 100 Q 212 86 232 82" fill="none" stroke="#fdd835" stroke-width="6" stroke-linecap="round"/>
+      <line x1="208" y1="80" x2="208" y2="138" stroke="#ff5252" stroke-width="2"/>
+    </svg>
+    <i>자율주행 자동차</i>
+  </div>
+  <!-- 3. many drones learning at once -->
+  <div class="tile">
+    <svg viewBox="0 0 273 248">
+      <g id="d" transform="translate(46 44)"><rect x="-15" y="-3" width="30" height="6" rx="3" fill="#3d5afe"/><rect x="-6" y="-5" width="12" height="10" rx="3" fill="#8ea2ff"/><ellipse cx="-14" cy="-7" rx="8" ry="2.5" fill="#cfd8dc90"/><ellipse cx="14" cy="-7" rx="8" ry="2.5" fill="#cfd8dc90"/></g>
+      <use href="#d" x="105" y="40"/><use href="#d" x="165" y="58"/><use href="#d" x="225" y="38"/>
+      <use href="#d" x="75" y="92"/><use href="#d" x="135" y="104"/><use href="#d" x="200" y="96"/>
+      <use href="#d" x="45" y="132"/><use href="#d" x="105" y="148"/><use href="#d" x="235" y="128"/>
+      <g fill="#ff5252"><circle cx="118" cy="58" r="5"/><circle cx="182" cy="74" r="5"/><circle cx="92" cy="110" r="5"/><circle cx="218" cy="112" r="5"/></g>
+      <polyline points="20,206 50,200 80,203 110,188 140,180 170,166 200,160 230,150 257,146" fill="none" stroke="#66bb6a" stroke-width="4" stroke-linejoin="round"/>
+    </svg>
+    <i>스스로 나는 드론</i>
+  </div>
+  <!-- 4. the arm reaching for its target, and the learning curve rising -->
+  <div class="tile">
+    <svg viewBox="0 0 273 248">
+      <defs><linearGradient id="w" x1="0" x2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cfd3da"/></linearGradient></defs>
+      <rect x="70" y="160" width="76" height="16" rx="6" fill="url(#w)"/>
+      <rect x="88" y="124" width="40" height="38" rx="9" fill="url(#w)"/>
+      <line x1="108" y1="134" x2="130" y2="62" stroke="#ffb74d" stroke-width="22" stroke-linecap="round"/>
+      <circle cx="108" cy="134" r="8" fill="#1b1e24"/><circle cx="130" cy="62" r="9" fill="#1b1e24"/>
+      <line x1="130" y1="62" x2="186" y2="96" stroke="#ffb74d" stroke-width="18" stroke-linecap="round"/>
+      <path d="M186 96 L 200 124 L 194 127 L 181 101 Z" fill="url(#w)"/>
+      <circle cx="204" cy="134" r="9" fill="#ff1744"/>
+      <circle cx="204" cy="134" r="17" fill="none" stroke="#ff174466" stroke-width="3"/>
+      <polyline points="20,206 50,207 80,198 110,186 140,174 170,168 200,162 230,160 257,158" fill="none" stroke="#ff7043" stroke-width="4" stroke-linejoin="round"/>
+    </svg>
+    <i>손을 뻗는 로봇 팔</i>
+  </div>
+</div>
+</body>
+</html>

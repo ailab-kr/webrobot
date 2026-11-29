@@ -140,8 +140,8 @@ def main():
             "controls": [{"id": "train", "kind": "toggle", "label": "학습하기 (끄면 일시정지)", "value": True},
                          {"id": "watch", "kind": "button", "label": "▶ 지금 실력 보기 (실제 속도)"},
                          {"id": "restart", "kind": "button", "label": "↺ 처음부터 다시 배우기"}],
-            "charts": [{"id": "dist", "title": "손끝과 목표 사이 평균 거리 (cm)", "series": ["거리"]},
-                       {"id": "reach", "title": "반복마다 목표에 닿은 횟수", "series": ["도달"]}],
+            "charts": [{"id": "dist", "title": "손끝과 목표 사이 평균 거리 (cm)", "series": ["거리"], "x": "학습 반복"},
+                       {"id": "reach", "title": "반복마다 목표에 닿은 횟수", "series": ["도달"], "x": "학습 반복"}],
             "about": f"로봇 팔 {n:,}대가 동시에 연습합니다. 빨간 공(목표)에 집게 끝을 대면 점수를 받아요. 처음엔 팔을 아무렇게나 휘두르지만 "
                      "점점 곧장 목표로 손을 뻗게 됩니다. 역기구학 공식을 알려 주지 않았는데도요!"})
 
