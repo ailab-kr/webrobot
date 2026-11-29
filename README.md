@@ -24,7 +24,9 @@ SO-101 ─USB─▶ Chrome (Web Serial) ─▶ bridge (JS) ─▶ vsock ─▶ s
 > model): in Node, and in headless Chromium with the real page. It has **not been run with a physical arm** yet,
 > and Web Serial needs a person to pick the device. See [Not verified yet](#not-verified-yet).
 
-**Try it: <https://ailab-kr.github.io/webrobot/>** in Chrome or Edge. Pick the simulator if no arm is plugged in.
+**Try it: <https://ailab-kr.github.io/webrobot/>** in Chrome or Edge: the landing page, where the 3D arm follows the
+pointer. The app itself is [`app.html`](https://ailab-kr.github.io/webrobot/app.html); pick the simulator if no arm
+is plugged in.
 
 ## Why
 

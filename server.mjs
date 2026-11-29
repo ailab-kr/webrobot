@@ -1,5 +1,6 @@
 // Development server for the browser page. No dependencies.
-//   /                -> web/index.html          /src/*, /guest/*, /web/*   -> project files
+//   /                -> web/landing.html          /app.html -> web/index.html (the app)
+//   /src/*, /guest/*, /web/*   -> project files
 //   /unkernel/*      -> node_modules/unkernel/dist/* (the SDK, the kernel wasm)
 //   /distros/<name>.erofs -> the image fetchDistro() keeps in ~/.cache/unkernel (served with Range requests)
 // Pages are cross-origin isolated (COOP/COEP), which unkernel needs for more than one guest CPU.
@@ -28,7 +29,8 @@ createServer(async (req, res) => {
   let file;
   try {
     const p = decodeURIComponent(url.pathname);
-    if (p === "/") file = join(ROOT, "web/index.html");
+    if (p === "/") file = join(ROOT, "web/landing.html");
+    else if (p === "/app.html") file = join(ROOT, "web/index.html");
     else if (p.startsWith("/unkernel/")) file = join(ROOT, "node_modules/unkernel/dist", normalize(p.slice(10)));
     else if (p.startsWith("/vendor/") && VENDOR.some((v) => p.startsWith(`/vendor/${v}/`))) file = join(ROOT, "node_modules", normalize(p.slice(8)));
     else if (p.startsWith("/three/build/")) file = join(ROOT, "node_modules/three/build", normalize(p.slice(13)));

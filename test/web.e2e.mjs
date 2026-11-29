@@ -36,7 +36,20 @@ const sim = () => page.evaluate(() => [...window.h3.port.servos.values()].map((s
 const L = (n) => ({ 1: "01_hello_servo.py", 4: "04_hello_wave.py", 5: "05_draw_shape.py", 6: "06_pick_and_place.py", 8: "08_lerobot.py", 10: "10_gpu_brain.py" })[n];
 
 try {
+  // the landing page: the 3D arm follows the pointer and touches a ball the click drops; links go to the app
   await page.goto(BASE);
+  await page.waitForFunction(() => window.webrobotLanding, null, { timeout: 30000 });
+  const stage = await page.locator("#stage").boundingBox();
+  await page.mouse.move(stage.x + stage.width * 0.45, stage.y + stage.height * 0.45);
+  await page.mouse.click(stage.x + stage.width * 0.5, stage.y + stage.height * 0.4);
+  await page.waitForFunction(() => window.webrobotLanding.hits >= 1, null, { timeout: 15000 }).catch(() => {});
+  const landing = await page.evaluate(() => ({ hits: window.webrobotLanding.hits, lessons: document.querySelectorAll("#path .lesson").length,
+    cta: [...document.querySelectorAll("a.btn.primary")].every((a) => a.getAttribute("href") === "app.html"), h1: document.querySelector("h1").textContent }));
+  await page.screenshot({ path: "work/landing.png" });
+  expect(landing.hits >= 1 && landing.lessons === 10 && landing.cta && /로봇은 진짜/.test(landing.h1),
+    `landing page: the arm touched the clicked ball (${landing.hits}), ${landing.lessons} lessons listed, buttons open the app`);
+
+  await page.goto(new URL("app.html", BASE).href);
   log(`${BASE} cross-origin isolated: ${await page.evaluate(() => crossOriginIsolated)}`);
   expect(await page.evaluate(() => typeof WebAssembly.Suspending === "function"), "JSPI present");
 

@@ -17,7 +17,7 @@ SO-101 ─USB─▶ Chrome(Web Serial) ─▶ 브리지(JS) ─▶ vsock ─▶ 
 
 > **상태: 시제품.** 아래 결과는 모두 Feetech 통신을 바이트 단위까지 흉내 내는 **SO-101 시뮬레이터**로 확인했습니다. Node와 헤드리스 Chromium(실제 페이지) 양쪽에서 돌렸습니다. **실제 로봇팔로는 아직 돌려 보지 않았고**, Web Serial은 사람이 장치를 골라야 합니다. [아직 확인하지 않은 것](#아직-확인하지-않은-것)을 먼저 읽어 주세요.
 
-**바로 써 보기: <https://ailab-kr.github.io/webrobot/>** (크롬·엣지). 로봇팔이 없으면 시뮬레이터를 고르세요.
+**바로 써 보기: <https://ailab-kr.github.io/webrobot/>** (크롬·엣지). 3D 팔이 마우스를 따라오는 소개 페이지이고, 앱은 [`app.html`](https://ailab-kr.github.io/webrobot/app.html)입니다. 로봇팔이 없으면 시뮬레이터를 고르세요.
 
 ## 왜 만드나
 

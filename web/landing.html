@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebRobot · 설치 없이, 브라우저 탭 하나로 진짜 로봇을 코딩하세요</title>
+<meta name="description" content="WebRobot은 크롬 탭 안에서 리눅스·파이썬·LeRobot을 돌려 로봇팔을 코딩하는 오픈소스 피지컬 AI 교실입니다. 로봇이 없으면 3D 디지털 트윈으로, 있으면 USB 하나로.">
+<meta property="og:title" content="WebRobot · 설치는 0개, 로봇은 진짜">
+<meta property="og:description" content="브라우저 탭 하나로 리눅스·파이썬·LeRobot을 돌려 로봇팔을 코딩하는 오픈소스 피지컬 AI 교실.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#07090d">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='10' width='56' height='46' rx='12' fill='%2307090d' stroke='%234f8cff' stroke-width='4'/%3E%3Cpath d='M18 46 L26 30 L40 34 L46 22' fill='none' stroke='%23ffffff' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='46' cy='22' r='5' fill='%23ff8a3d'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<script type="importmap">
+{ "imports": { "three": "./three/build/three.module.js", "three/addons/": "./three/addons/" } }
+</script>
+<style>
+  :root {
+    color-scheme: dark;
+    --ink: #07090d; --ink2: #0c1017; --card: #10151e; --line: #1e2633; --line2: #2a3445;
+    --fg: #eef2f8; --dim: #9aa6b8; --mute: #6b778a;
+    --blue: #4f8cff; --cyan: #4ce0ff; --orange: #ff8a3d; --green: #3ddc84; --pink: #ff5fa2;
+    --grad: linear-gradient(100deg, #4ce0ff 0%, #4f8cff 45%, #a06bff 100%);
+    --radius: 18px;
+    --font: "Pretendard Variable", Pretendard, system-ui, -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    --mono: ui-monospace, "JetBrains Mono", "SF Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--ink); color: var(--fg); font: 16px/1.65 var(--font); letter-spacing: -0.01em; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  a { color: inherit; }
+  img, svg { display: block; }
+  .wrap { width: min(1180px, 100% - 48px); margin: 0 auto; }
+  ::selection { background: #4f8cff55; }
+
+  /* ---------- nav ---------- */
+  nav { position: fixed; inset: 0 0 auto; z-index: 50; transition: background .3s, border-color .3s; border-bottom: 1px solid transparent; }
+  nav.solid { background: #07090dcc; backdrop-filter: saturate(160%) blur(14px); border-color: var(--line); }
+  nav .wrap { display: flex; align-items: center; gap: 28px; height: 68px; }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 19px; letter-spacing: -0.02em; text-decoration: none; }
+  .logo b { font-weight: 800; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  nav .links { display: flex; gap: 24px; margin-left: 12px; }
+  nav .links a { color: var(--dim); text-decoration: none; font-size: 14.5px; font-weight: 500; transition: color .2s; }
+  nav .links a:hover { color: var(--fg); }
+  nav .sp { flex: 1; }
+  .gh { color: var(--dim); text-decoration: none; font-size: 14.5px; display: flex; gap: 7px; align-items: center; }
+  .gh:hover { color: var(--fg); }
+
+  .btn { display: inline-flex; align-items: center; gap: 9px; padding: 13px 22px; border-radius: 999px; font-weight: 650; font-size: 15.5px; text-decoration: none; border: 1px solid var(--line2); background: #ffffff08; transition: transform .2s, background .2s, border-color .2s, box-shadow .2s; cursor: pointer; white-space: nowrap; }
+  .btn:hover { transform: translateY(-1px); border-color: #3d4a60; background: #ffffff10; }
+  .btn.primary { border: 0; color: #041021; background: linear-gradient(100deg, #6ee7ff, #4f8cff); box-shadow: 0 8px 30px -8px #4f8cffaa, inset 0 1px 0 #ffffff80; }
+  .btn.primary:hover { box-shadow: 0 12px 40px -8px #4f8cffcc, inset 0 1px 0 #ffffff80; }
+  .btn.small { padding: 9px 16px; font-size: 14px; }
+  .btn .arr { transition: transform .2s; } .btn:hover .arr { transform: translateX(3px); }
+
+  /* ---------- hero ---------- */
+  .hero { position: relative; min-height: 100vh; min-height: 100svh; display: flex; align-items: center; overflow: hidden; isolation: isolate; }
+  .hero::before { content: ""; position: absolute; inset: 0; z-index: -3;
+    background:
+      radial-gradient(60% 55% at 78% 38%, #1c3f8a66 0%, transparent 70%),
+      radial-gradient(40% 40% at 92% 90%, #ff8a3d1f 0%, transparent 70%),
+      radial-gradient(50% 60% at 8% 10%, #4ce0ff14 0%, transparent 70%); }
+  .floor { position: absolute; inset: auto 0 0; height: 46%; z-index: -2; pointer-events: none;
+    background-image: linear-gradient(#4f8cff1c 1px, transparent 1px), linear-gradient(90deg, #4f8cff1c 1px, transparent 1px);
+    background-size: 56px 56px; transform: perspective(600px) rotateX(62deg); transform-origin: bottom;
+    mask-image: linear-gradient(to top, #000 10%, transparent 85%); -webkit-mask-image: linear-gradient(to top, #000 10%, transparent 85%); }
+  #stage { position: absolute; z-index: -1; top: 0; bottom: 0; right: -4%; width: 62%; cursor: crosshair; }
+  #stage canvas { display: block; }
+  #stage { -webkit-mask-image: linear-gradient(to right, transparent 0, #000 22%); mask-image: linear-gradient(to right, transparent 0, #000 22%); }
+  .hero .wrap { position: relative; pointer-events: none; }
+  .hero .copy { max-width: 600px; pointer-events: auto; padding: 120px 0 90px; }
+  .chip { display: inline-flex; align-items: center; gap: 9px; padding: 6px 14px 6px 8px; border-radius: 999px; border: 1px solid var(--line2); background: #0c1017b0; backdrop-filter: blur(6px); font-size: 13.5px; color: var(--dim); }
+  .chip .dot { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: #3ddc8422; }
+  .chip .dot::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 0 #3ddc84aa; animation: ping 2s infinite; }
+  @keyframes ping { 0% { box-shadow: 0 0 0 0 #3ddc84aa; } 80%, 100% { box-shadow: 0 0 0 9px #3ddc8400; } }
+  h1 { font-size: clamp(46px, 7.2vw, 92px); line-height: 1.04; letter-spacing: -0.045em; font-weight: 800; margin: 26px 0 22px; }
+  h1 .g { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lead { font-size: clamp(17px, 1.6vw, 20px); color: var(--dim); max-width: 540px; margin: 0 0 34px; }
+  .lead strong { color: var(--fg); font-weight: 600; }
+  .ctas { display: flex; gap: 12px; flex-wrap: wrap; }
+  .fine { margin-top: 22px; font-size: 13.5px; color: var(--mute); display: flex; gap: 16px; flex-wrap: wrap; }
+  .fine span::before { content: "✓"; color: var(--green); margin-right: 6px; }
+  .hud { position: absolute; right: 28px; bottom: 28px; z-index: 2; display: flex; gap: 10px; align-items: center; pointer-events: none; }
+  .hud .box { font: 12.5px/1.4 var(--mono); color: var(--dim); background: #0c1017c0; border: 1px solid var(--line2); border-radius: 12px; padding: 9px 13px; backdrop-filter: blur(6px); }
+  .hud .box b { color: var(--fg); font-weight: 600; }
+  .hud .score b { color: var(--green); font-size: 15px; }
+  .hint { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 2; font-size: 13px; color: var(--dim); display: flex; gap: 8px; align-items: center; pointer-events: none; transition: opacity .6s; }
+  .hint .mouse { width: 18px; height: 26px; border: 1.6px solid var(--dim); border-radius: 9px; position: relative; }
+  .hint .mouse::after { content: ""; position: absolute; left: 50%; top: 5px; width: 2px; height: 6px; margin-left: -1px; border-radius: 2px; background: var(--dim); animation: wheel 1.6s infinite; }
+  @keyframes wheel { 0% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; transform: translateY(8px); } }
+
+  /* ---------- sections ---------- */
+  section { position: relative; padding: 130px 0; }
+  .eyebrow { font: 600 13px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--cyan); margin-bottom: 18px; display: flex; align-items: center; gap: 10px; }
+  .eyebrow::before { content: ""; width: 22px; height: 1px; background: currentColor; }
+  h2 { font-size: clamp(34px, 4.6vw, 58px); line-height: 1.12; letter-spacing: -0.04em; font-weight: 800; margin: 0 0 20px; }
+  h2 .g { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .sub { color: var(--dim); font-size: 18px; max-width: 640px; margin: 0; }
+  .center { text-align: center; } .center .sub { margin: 0 auto; } .center .eyebrow { justify-content: center; }
+  .reveal { opacity: 0; transform: translateY(28px); transition: opacity .9s cubic-bezier(.2,.7,.2,1), transform .9s cubic-bezier(.2,.7,.2,1); }
+  .reveal.in { opacity: 1; transform: none; }
+  .reveal.d1 { transition-delay: .08s; } .reveal.d2 { transition-delay: .16s; } .reveal.d3 { transition-delay: .24s; }
+
+  /* tech strip */
+  .strip { padding: 34px 0; border-block: 1px solid var(--line); background: var(--ink2); }
+  .strip .wrap { display: flex; align-items: center; gap: 34px; flex-wrap: wrap; justify-content: center; }
+  .strip .label { color: var(--mute); font-size: 13.5px; }
+  .strip .tech { font-weight: 650; color: #c3ccda; font-size: 16px; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; opacity: .85; }
+  .strip .tech i { width: 8px; height: 8px; border-radius: 2px; background: var(--grad); transform: rotate(45deg); }
+
+  /* stats */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; margin-top: 70px; }
+  .stat { background: var(--ink); padding: 34px 30px; }
+  .stat .n { font-size: clamp(40px, 4.4vw, 60px); font-weight: 800; letter-spacing: -0.04em; line-height: 1; }
+  .stat .n small { font-size: .42em; font-weight: 700; color: var(--dim); margin-left: 4px; letter-spacing: -0.01em; }
+  .stat .t { color: var(--dim); margin-top: 12px; font-size: 15px; }
+  .stat:nth-child(1) .n { color: var(--cyan); } .stat:nth-child(4) .n { color: var(--orange); }
+
+  /* before / after */
+  .vs { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 64px; }
+  .panel { border: 1px solid var(--line); border-radius: var(--radius); padding: 34px; background: var(--ink2); position: relative; overflow: hidden; }
+  .panel h3 { margin: 0 0 6px; font-size: 21px; letter-spacing: -0.02em; }
+  .panel .cap { color: var(--mute); font-size: 14px; margin-bottom: 26px; }
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .steps li { display: flex; align-items: center; gap: 14px; padding: 13px 16px; border-radius: 12px; background: #ffffff05; border: 1px solid var(--line); font-size: 15.5px; }
+  .steps .k { font: 600 12px var(--mono); color: var(--mute); width: 22px; }
+  .old li { color: #a9b2c0; } .old li .x { margin-left: auto; color: #ff6b6b; font-size: 13px; font-family: var(--mono); }
+  .new { background: radial-gradient(100% 80% at 100% 0%, #4f8cff1f, transparent 60%), var(--ink2); border-color: #2a4170; }
+  .new li { border-color: #2a4170; background: #4f8cff0d; } .new li .ok { margin-left: auto; color: var(--green); font-size: 13px; font-family: var(--mono); }
+  .new .big { margin-top: 26px; font-size: 15px; color: var(--dim); } .new .big b { color: var(--fg); }
+
+  /* how it works */
+  .arch { margin-top: 64px; border: 1px solid var(--line); border-radius: 24px; background: radial-gradient(80% 100% at 50% 0%, #4f8cff12, transparent 70%), var(--ink2); padding: 28px; }
+  .arch svg { width: 100%; height: auto; }
+  .arch .node rect { fill: #0f1520; stroke: #2a3445; }
+  .arch .node.tab > rect { fill: #4f8cff0b; stroke: #4f8cff; stroke-dasharray: 5 6; }
+  .arch text { fill: var(--fg); font-family: var(--font); }
+  .arch .t1 { font-size: 17px; font-weight: 700; } .arch .t2 { font-size: 13.5px; fill: var(--dim); } .arch .mono { font-family: var(--mono); font-size: 12.5px; fill: var(--cyan); }
+  .arch .wire { fill: none; stroke: #2f3c52; stroke-width: 2; }
+  .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin-top: 22px; }
+  .step { border: 1px solid var(--line); border-radius: var(--radius); padding: 28px; background: var(--ink2); }
+  .step .no { font: 700 13px var(--mono); color: var(--cyan); }
+  .step h3 { margin: 10px 0 8px; font-size: 20px; letter-spacing: -0.02em; }
+  .step p { margin: 0; color: var(--dim); font-size: 15px; }
+
+  /* features */
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin-top: 64px; }
+  .card { position: relative; border: 1px solid var(--line); border-radius: var(--radius); padding: 30px; background: var(--ink2); overflow: hidden; transition: border-color .3s, transform .3s; }
+  .card::before { content: ""; position: absolute; inset: 0; background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 0%), #4f8cff1c, transparent 45%); opacity: 0; transition: opacity .3s; pointer-events: none; }
+  .card:hover { border-color: #33435e; transform: translateY(-3px); } .card:hover::before { opacity: 1; }
+  .ico { width: 46px; height: 46px; border-radius: 13px; display: grid; place-items: center; background: #4f8cff14; border: 1px solid #4f8cff33; color: var(--cyan); margin-bottom: 22px; }
+  .card h3 { margin: 0 0 8px; font-size: 19.5px; letter-spacing: -0.02em; }
+  .card p { margin: 0; color: var(--dim); font-size: 15px; }
+  .card .tag { display: inline-block; margin-top: 16px; font: 600 12px var(--mono); color: var(--mute); }
+
+  /* curriculum */
+  .path { margin-top: 64px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; counter-reset: l; }
+  .lesson { position: relative; border: 1px solid var(--line); border-radius: 16px; padding: 22px 20px 20px; background: var(--ink2); transition: border-color .25s, transform .25s, background .25s; min-height: 178px; display: flex; flex-direction: column; }
+  .lesson:hover { border-color: var(--c, #4f8cff); transform: translateY(-4px); background: color-mix(in srgb, var(--c, #4f8cff) 7%, var(--ink2)); }
+  .lesson .num { font: 700 13px var(--mono); color: var(--c, var(--cyan)); }
+  .lesson h4 { margin: 8px 0 6px; font-size: 17px; letter-spacing: -0.02em; line-height: 1.35; }
+  .lesson .short { font-size: 13.5px; color: var(--dim); }
+  .lesson .lvl { margin-top: auto; padding-top: 14px; font-size: 12px; color: var(--mute); display: flex; align-items: center; gap: 7px; }
+  .lesson .lvl i { width: 7px; height: 7px; border-radius: 50%; background: var(--c, var(--cyan)); }
+  .legend { display: flex; gap: 22px; justify-content: center; margin-top: 26px; color: var(--dim); font-size: 14px; flex-wrap: wrap; }
+  .legend span { display: flex; align-items: center; gap: 8px; } .legend i { width: 9px; height: 9px; border-radius: 50%; }
+
+  /* code */
+  .split { display: grid; grid-template-columns: 1.05fr 1fr; gap: 56px; align-items: center; }
+  .code { border: 1px solid var(--line2); border-radius: 18px; background: #0a0e15; overflow: hidden; box-shadow: 0 40px 80px -40px #000, 0 0 0 1px #ffffff05 inset; }
+  .code .bar { display: flex; align-items: center; gap: 8px; padding: 13px 16px; border-bottom: 1px solid var(--line); }
+  .code .bar i { width: 11px; height: 11px; border-radius: 50%; background: #2a3445; }
+  .code .bar span { margin-left: 10px; font: 12.5px var(--mono); color: var(--mute); }
+  .code pre { margin: 0; padding: 24px 26px 28px; font: 15px/1.75 var(--mono); color: #d7deea; min-height: 300px; white-space: pre; overflow-x: auto; }
+  .code .kw { color: #ff7ab2; } .code .fn { color: #6ee7ff; } .code .str { color: #ffd479; } .code .num { color: #ff9f5a; } .code .cm { color: #5d6b80; }
+  .code .caret { display: inline-block; width: 9px; height: 1.15em; background: var(--cyan); vertical-align: -3px; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .worlds { display: grid; gap: 14px; margin-top: 30px; }
+  .world { display: flex; gap: 16px; align-items: flex-start; padding: 18px 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--ink2); }
+  .world .ico { margin: 0; flex: none; width: 40px; height: 40px; border-radius: 11px; }
+  .world b { display: block; font-size: 16px; } .world span { color: var(--dim); font-size: 14.5px; }
+
+  /* gpu race */
+  .race { margin-top: 56px; border: 1px solid var(--line); border-radius: 24px; padding: 40px; background: radial-gradient(70% 90% at 0% 100%, #ff8a3d12, transparent 70%), radial-gradient(70% 90% at 100% 0%, #4ce0ff12, transparent 70%), var(--ink2); }
+  .lane { display: grid; grid-template-columns: 150px 1fr 90px; gap: 20px; align-items: center; margin: 18px 0; }
+  .lane .who b { display: block; font-size: 17px; } .lane .who span { font-size: 13px; color: var(--mute); }
+  .track { height: 46px; border-radius: 12px; background: #ffffff06; border: 1px solid var(--line); position: relative; overflow: hidden; }
+  .fill { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 11px; transition: width 2.4s cubic-bezier(.2,.8,.2,1); overflow: hidden; display: flex; gap: 4px; align-items: center; padding-left: 8px; }
+  .fill i { flex: none; width: 14px; height: 14px; border-radius: 50%; background: #ffffffd0; box-shadow: 0 0 10px #fff8; }
+  .lane.cpu .fill { background: linear-gradient(90deg, #ff8a3d55, #ff8a3d); } .lane.py .fill { background: #ffffff20; }
+  .lane.gpu .fill { background: linear-gradient(90deg, #4ce0ff55, #4f8cff, #a06bff); box-shadow: 0 0 30px -4px #4f8cff; }
+  .lane .val { font-size: 30px; font-weight: 800; letter-spacing: -0.03em; text-align: right; } .lane .val small { font-size: 14px; color: var(--dim); margin-left: 2px; }
+  .race .note { margin-top: 24px; color: var(--mute); font-size: 13.5px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+  .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin-top: 22px; }
+  .fact { border: 1px solid var(--line); border-radius: var(--radius); padding: 26px; background: var(--ink2); }
+  .fact .n { font-size: 34px; font-weight: 800; letter-spacing: -0.03em; } .fact .n.g { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .fact p { margin: 6px 0 0; color: var(--dim); font-size: 14.5px; }
+
+  /* schools */
+  .school { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 64px; }
+  .check { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 12px; }
+  .check li { display: flex; gap: 12px; color: #cfd6e2; font-size: 15.5px; }
+  .check li::before { content: ""; flex: none; width: 20px; height: 20px; margin-top: 3px; border-radius: 6px; background: #3ddc841a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.5l3 3 7-7' fill='none' stroke='%233ddc84' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat; border: 1px solid #3ddc8440; }
+  .check li span { color: var(--mute); }
+  .status { margin-top: 22px; border: 1px solid #5a4a20; background: #d2992210; border-radius: var(--radius); padding: 22px 26px; display: flex; gap: 16px; align-items: flex-start; }
+  .status .pill { flex: none; font: 700 12px var(--mono); color: #f0c050; border: 1px solid #f0c05066; border-radius: 999px; padding: 4px 10px; }
+  .status p { margin: 0; color: #cdbf9a; font-size: 15px; }
+
+  /* faq */
+  .faq { max-width: 820px; margin: 56px auto 0; }
+  details { border-bottom: 1px solid var(--line); }
+  summary { list-style: none; cursor: pointer; padding: 24px 4px; font-size: 18px; font-weight: 650; display: flex; justify-content: space-between; gap: 20px; letter-spacing: -0.02em; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "+"; color: var(--dim); font-weight: 400; font-size: 24px; line-height: 1; transition: transform .25s; }
+  details[open] summary::after { transform: rotate(45deg); }
+  details p { margin: -6px 4px 24px; color: var(--dim); font-size: 15.5px; max-width: 700px; }
+
+  /* final */
+  .final { padding: 150px 0; text-align: center; overflow: hidden; }
+  .final::before { content: ""; position: absolute; left: 50%; top: 50%; width: 900px; height: 900px; transform: translate(-50%, -50%); background: radial-gradient(circle, #4f8cff2a 0%, #a06bff10 35%, transparent 65%); z-index: -1; }
+  .final h2 { font-size: clamp(38px, 5.6vw, 72px); }
+  .final .ctas { justify-content: center; margin-top: 36px; }
+  footer { border-top: 1px solid var(--line); padding: 40px 0 50px; color: var(--mute); font-size: 14px; }
+  footer .wrap { display: flex; gap: 24px; align-items: center; flex-wrap: wrap; }
+  footer a { color: var(--dim); text-decoration: none; } footer a:hover { color: var(--fg); }
+
+  @media (max-width: 1020px) {
+    nav .links { display: none; }
+    #stage { position: relative; width: 100%; right: 0; height: 58vh; order: 2; -webkit-mask-image: none; mask-image: none; }
+    .hero { flex-direction: column; align-items: stretch; }
+    .hero .copy { padding: 110px 0 10px; }
+    .hud { right: 16px; bottom: 16px; } .hint { display: none; }
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .vs, .split, .school { grid-template-columns: 1fr; }
+    .grid, .three, .facts { grid-template-columns: 1fr 1fr; }
+    .path { grid-template-columns: repeat(2, 1fr); }
+    .lane { grid-template-columns: 100px 1fr 70px; }
+  }
+  @media (max-width: 640px) {
+    section { padding: 90px 0; }
+    .grid, .three, .facts { grid-template-columns: 1fr; }
+    .gh span { display: none; }
+    .race { padding: 24px; } .lane { grid-template-columns: 1fr 64px; } .lane .who { grid-column: 1 / -1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .reveal { opacity: 1; transform: none; transition: none; }
+    .fill { transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<nav id="nav">
+  <div class="wrap">
+    <a class="logo" href="./" aria-label="WebRobot 홈">
+      <svg width="30" height="30" viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="10" width="56" height="46" rx="12" fill="#0c1017" stroke="url(#lg)" stroke-width="4"/><path d="M18 46 L26 30 L40 34 L46 22" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="46" cy="22" r="5" fill="#ff8a3d"/><defs><linearGradient id="lg" x1="0" x2="1"><stop offset="0" stop-color="#4ce0ff"/><stop offset="1" stop-color="#4f8cff"/></linearGradient></defs></svg>
+      <span>Web<b>Robot</b></span>
+    </a>
+    <div class="links">
+      <a href="#why">왜 WebRobot</a>
+      <a href="#how">작동 방식</a>
+      <a href="#lessons">커리큘럼</a>
+      <a href="#gpu">GPU</a>
+      <a href="#schools">학교 도입</a>
+    </div>
+    <span class="sp"></span>
+    <a class="gh" href="https://github.com/ailab-kr/webrobot" target="_blank" rel="noopener">
+      <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+      <span>GitHub</span>
+    </a>
+    <a class="btn primary small" href="app.html">바로 시작 <span class="arr">→</span></a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="floor"></div>
+  <div id="stage" aria-label="움직이는 SO-101 로봇팔 3D 모형. 마우스를 따라 손끝이 움직이고, 클릭하면 공을 놓습니다."></div>
+  <div class="wrap">
+    <div class="copy">
+      <span class="chip"><span class="dot"></span>오픈소스 피지컬 AI 교실 · MIT</span>
+      <h1>설치는 <span class="g">0개.</span><br>로봇은 진짜.</h1>
+      <p class="lead">브라우저 탭 하나에서 <strong>리눅스·파이썬·LeRobot</strong>이 돌아갑니다. 로봇이 없으면 3D 디지털 트윈으로, 있으면 <strong>USB 케이블 하나로</strong>. 같은 코드가 그대로 움직입니다.</p>
+      <div class="ctas">
+        <a class="btn primary" href="app.html">무료로 시작하기 <span class="arr">→</span></a>
+        <a class="btn" href="#how">작동 방식 보기</a>
+      </div>
+      <div class="fine"><span>크롬 · 엣지</span><span>회원가입 없음</span><span>로봇 없어도 시작</span></div>
+    </div>
+  </div>
+  <div class="hint" id="hint"><span class="mouse"></span>마우스를 움직이면 손끝이 따라오고, 클릭하면 공을 놓아요</div>
+  <div class="hud">
+    <div class="box" id="tipBox">손끝 <b>x 0.0</b> · <b>y 0.0</b> · <b>z 0.0</b> cm</div>
+    <div class="box score">터치 <b id="score">0</b></div>
+  </div>
+</header>
+
+<div class="strip">
+  <div class="wrap">
+    <span class="label">탭 안에서 돌아가는 기술</span>
+    <span class="tech"><i></i>Debian Linux</span>
+    <span class="tech"><i></i>WebAssembly</span>
+    <span class="tech"><i></i>Python · numpy</span>
+    <span class="tech"><i></i>LeRobot</span>
+    <span class="tech"><i></i>Web Serial</span>
+    <span class="tech"><i></i>WebGPU · Vulkan</span>
+    <span class="tech"><i></i>three.js</span>
+  </div>
+</div>
+
+<section id="why">
+  <div class="wrap">
+    <div class="eyebrow reveal">왜 WebRobot</div>
+    <h2 class="reveal d1">로봇 수업의 가장 큰 벽은<br><span class="g">로봇이 아니라 설치</span>입니다.</h2>
+    <p class="sub reveal d2">학교 PC에는 설치 권한이 없고, PC마다 오류가 다릅니다. 수업이 설치 문제를 해결하다 끝나곤 합니다. WebRobot은 설치할 것을 없앴습니다.</p>
+
+    <div class="vs">
+      <div class="panel old reveal">
+        <h3>지금까지의 로봇 수업</h3>
+        <div class="cap">PC 한 대마다 반복되는 준비</div>
+        <ul class="steps">
+          <li><span class="k">01</span>리눅스 설치 또는 가상 머신 준비<span class="x">관리자 권한</span></li>
+          <li><span class="k">02</span>USB 시리얼 드라이버와 장치 권한<span class="x">PC마다 다름</span></li>
+          <li><span class="k">03</span>파이썬 버전과 패키지 충돌<span class="x">버전 지옥</span></li>
+          <li><span class="k">04</span>로봇 라이브러리 설치와 빌드<span class="x">네트워크</span></li>
+          <li><span class="k">05</span>그제야 첫 번째 코드 실행</li>
+        </ul>
+      </div>
+      <div class="panel new reveal d1">
+        <h3>WebRobot</h3>
+        <div class="cap">모든 학생이 똑같은 환경에서</div>
+        <ul class="steps">
+          <li><span class="k">01</span>링크 열기<span class="ok">설치 없음</span></li>
+          <li><span class="k">02</span>시뮬레이터 또는 USB 로봇 선택<span class="ok">클릭 한 번</span></li>
+          <li><span class="k">03</span>▶ 실행<span class="ok">바로 동작</span></li>
+        </ul>
+        <p class="big">첫 접속은 리눅스 이미지(67 MB)를 받느라 <b>약 40초</b>, 그다음부터는 <b>몇 초</b> 만에 준비됩니다.</p>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat reveal"><div class="n" data-count="0">0<small>개</small></div><div class="t">학생 PC에 설치할 프로그램</div></div>
+      <div class="stat reveal d1"><div class="n" data-count="10">10<small>개</small></div><div class="t">바이트 통신부터 GPU까지, 단계별 레슨</div></div>
+      <div class="stat reveal d2"><div class="n" data-count="1">1<small>개</small></div><div class="t">진짜 로봇에 필요한 것: USB 케이블</div></div>
+      <div class="stat reveal d3"><div class="n" data-count="80">80<small>배</small></div><div class="t">GPU 가속, 내장 그래픽 실측</div></div>
+    </div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <div class="center">
+      <div class="eyebrow reveal">작동 방식</div>
+      <h2 class="reveal d1">탭 안에 <span class="g">진짜 리눅스</span>가 있습니다.</h2>
+      <p class="sub reveal d2">리눅스 커널을 웹어셈블리로 옮긴 unkernel이 Debian을 탭 안에서 부팅합니다. 크롬이 연 USB 포트는 리눅스에 평범한 시리얼 장치로, 브라우저의 WebGPU는 Vulkan 그래픽 카드로 보입니다.</p>
+    </div>
+
+    <div class="arch reveal">
+      <svg viewBox="0 0 1100 380" role="img" aria-label="파이썬 코드가 탭 안의 리눅스에서 돌고, Web Serial로 로봇팔에, WebGPU로 GPU에 닿는 구조">
+        <defs>
+          <linearGradient id="flow" x1="0" x2="1"><stop offset="0" stop-color="#4ce0ff"/><stop offset="1" stop-color="#4f8cff"/></linearGradient>
+          <filter id="glow"><feGaussianBlur stdDeviation="3"/></filter>
+        </defs>
+        <g class="node tab"><rect x="20" y="20" width="640" height="340" rx="22"/><text class="t2" x="44" y="54">크롬 탭 하나 · 설치 없음</text></g>
+        <g class="node"><rect x="48" y="80" width="250" height="110" rx="16"/><text class="t1" x="72" y="120">학생의 파이썬 코드</text><text class="mono" x="72" y="148">arm.go(20, 0, 15)</text><text class="t2" x="72" y="172">코드 편집기 · 터미널</text></g>
+        <g class="node"><rect x="370" y="80" width="262" height="250" rx="16"/><text class="t1" x="394" y="120">탭 안의 리눅스</text><text class="t2" x="394" y="146">Debian 13 · WebAssembly</text>
+          <text class="mono" x="394" y="196">/dev/ttyACM0</text><text class="t2" x="394" y="218">로봇 = 평범한 시리얼 장치</text>
+          <text class="mono" x="394" y="272">kwvk (WebGPU)</text><text class="t2" x="394" y="294">GPU = Vulkan 그래픽 카드</text></g>
+        <g class="node"><rect x="48" y="220" width="250" height="110" rx="16"/><text class="t1" x="72" y="260">3D 디지털 트윈</text><text class="t2" x="72" y="286">로봇이 없으면 모터 6개의</text><text class="t2" x="72" y="306">통신을 그대로 흉내</text></g>
+        <g class="node"><rect x="800" y="60" width="270" height="120" rx="16"/><text class="t1" x="826" y="104">SO-101 로봇팔</text><text class="t2" x="826" y="130">USB 케이블 하나</text><text class="t2" x="826" y="152">LeRobot 표준 하드웨어</text></g>
+        <g class="node"><rect x="800" y="220" width="270" height="120" rx="16"/><text class="t1" x="826" y="264">이 PC의 GPU</text><text class="t2" x="826" y="290">셰이더로 병렬 계산</text><text class="t2" x="826" y="312">내장 그래픽도 OK</text></g>
+        <path id="w1" class="wire" d="M298 135 H370"/>
+        <path id="w2" class="wire" d="M632 196 C 720 196, 720 120, 800 120"/>
+        <path id="w3" class="wire" d="M632 272 C 720 272, 720 280, 800 280"/>
+        <path id="w4" class="wire" d="M298 275 H340 V210 H370"/>
+        <text class="mono" x="690" y="150" text-anchor="middle">Web Serial</text>
+        <text class="mono" x="690" y="318" text-anchor="middle">WebGPU</text>
+        <g filter="url(#glow)" fill="#4ce0ff">
+          <circle r="5"><animateMotion dur="1.6s" repeatCount="indefinite"><mpath href="#w1"/></animateMotion></circle>
+          <circle r="5"><animateMotion dur="2s" repeatCount="indefinite"><mpath href="#w2"/></animateMotion></circle>
+          <circle r="5" fill="#a06bff"><animateMotion dur="1.2s" repeatCount="indefinite"><mpath href="#w3"/></animateMotion></circle>
+          <circle r="5" fill="#ff8a3d"><animateMotion dur="2.2s" repeatCount="indefinite"><mpath href="#w4"/></animateMotion></circle>
+        </g>
+        <g fill="#ffffff"><circle r="2.5"><animateMotion dur="1.6s" repeatCount="indefinite"><mpath href="#w1"/></animateMotion></circle><circle r="2.5"><animateMotion dur="2s" repeatCount="indefinite"><mpath href="#w2"/></animateMotion></circle><circle r="2.5"><animateMotion dur="1.2s" repeatCount="indefinite"><mpath href="#w3"/></animateMotion></circle><circle r="2.5"><animateMotion dur="2.2s" repeatCount="indefinite"><mpath href="#w4"/></animateMotion></circle></g>
+      </svg>
+    </div>
+
+    <div class="three">
+      <div class="step reveal"><div class="no">01 · 열기</div><h3>링크를 엽니다</h3><p>크롬이나 엣지에서 WebRobot을 열면 리눅스가 탭 안에서 부팅됩니다. 계정도, 설치도 없습니다.</p></div>
+      <div class="step reveal d1"><div class="no">02 · 연결</div><h3>로봇을 고릅니다</h3><p>로봇이 없으면 3D 시뮬레이터, 있으면 USB로 꽂은 SO-101. 아두이노·ESP32 같은 다른 시리얼 장치도 됩니다.</p></div>
+      <div class="step reveal d2"><div class="no">03 · 실행</div><h3>코드를 돌립니다</h3><p>레슨을 열고 ▶ 실행. 숫자 하나를 바꿔 다시 돌려 보세요. 바꾼 코드는 브라우저에 저장됩니다.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <div class="eyebrow reveal">무엇이 다른가</div>
+    <h2 class="reveal d1">교실에 필요한 것만,<br><span class="g">제대로.</span></h2>
+    <div class="grid">
+      <div class="card reveal"><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/><path d="M3 3l18 18"/></svg></div><h3>설치 제로</h3><p>크롬·엣지만 있으면 됩니다. 학교 PC의 관리자 권한도 필요 없습니다.</p><span class="tag">ZERO INSTALL</span></div>
+      <div class="card reveal d1"><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9l3 3-3 3"/><path d="M12 15h5"/></svg></div><h3>진짜 리눅스</h3><p>Debian 13 전체가 탭 안에서. 터미널, 파이썬, numpy를 현업과 똑같이 씁니다.</p><span class="tag">DEBIAN · WASM</span></div>
+      <div class="card reveal d2"><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 22V12"/><path d="M21 7l-9 5-9-5"/></svg></div><h3>디지털 트윈</h3><p>모터 6개의 통신 규칙을 바이트 단위로 재현한 3D 시뮬레이터. 로봇 없이도 수업이 됩니다.</p><span class="tag">BYTE-EXACT SIM</span></div>
+      <div class="card reveal"><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h7"/><path d="M7 20v-5l4-6 6 2 3-5"/><circle cx="20" cy="6" r="1.5"/></svg></div><h3>실제 로봇 그대로</h3><p>SO-101을 USB에 꽂으면 같은 코드가 진짜 팔을 움직입니다. 처음엔 ±25°, 절반 속도로 안전하게.</p><span class="tag">WEB SERIAL</span></div>
+      <div class="card reveal d1"><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg></div><h3>GPU 가속</h3><p>브라우저의 WebGPU가 리눅스 안에 Vulkan GPU로 나타납니다. 셰이더로 수백만 번의 계산을 한 번에.</p><span class="tag">WEBGPU → VULKAN</span></div>
+      <div class="card reveal d2"><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 100 18 9 9 0 000-18z"/><path d="M8.5 10a1 1 0 100-.01M15.5 10a1 1 0 100-.01"/><path d="M8 14.5c1 1.3 2.4 2 4 2s3-.7 4-2"/></svg></div><h3>산업 표준 LeRobot</h3><p>Hugging Face LeRobot의 모터 계층이 그대로 돌아갑니다. 데이터 수집과 모방 학습으로 이어지는 길입니다.</p><span class="tag">HUGGING FACE</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="lessons">
+  <div class="wrap">
+    <div class="center">
+      <div class="eyebrow reveal">커리큘럼</div>
+      <h2 class="reveal d1">바이트 하나에서<br><span class="g">AI와 GPU까지.</span></h2>
+      <p class="sub reveal d2">레슨마다 짧은 파이썬 파일 하나. 읽고, 바꾸고, 다시 실행하며 로봇이 움직이는 원리를 아래에서부터 쌓아 올립니다.</p>
+    </div>
+    <div class="path" id="path"></div>
+    <div class="legend reveal">
+      <span><i style="background:#4ce0ff"></i>기초: 통신과 센서</span>
+      <span><i style="background:#4f8cff"></i>동작: 제어와 기구학</span>
+      <span><i style="background:#a06bff"></i>데이터와 AI</span>
+      <span><i style="background:#ff8a3d"></i>종합과 심화</span>
+    </div>
+  </div>
+</section>
+
+<section id="code">
+  <div class="wrap split">
+    <div>
+      <div class="eyebrow reveal">한 번 쓰면, 어디서나</div>
+      <h2 class="reveal d1">같은 코드,<br><span class="g">두 개의 세계.</span></h2>
+      <p class="sub reveal d2">시뮬레이터에서 완성한 코드는 한 글자도 바꾸지 않고 실제 로봇에서 돌아갑니다. 시뮬레이터가 실제 모터와 같은 바이트로 대답하기 때문입니다.</p>
+      <div class="worlds">
+        <div class="world reveal"><div class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2l9 5v10l-9 5-9-5V7z"/></svg></div><div><b>3D 시뮬레이터</b><span>로봇이 없는 교실, 집에서 하는 복습</span></div></div>
+        <div class="world reveal d1"><div class="ico" style="color:#ff8a3d;background:#ff8a3d14;border-color:#ff8a3d33"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20h7"/><path d="M7 20v-5l4-6 6 2 3-5"/></svg></div><div><b>실제 SO-101</b><span>USB 케이블 하나, 장치 선택에서 고르기만</span></div></div>
+      </div>
+    </div>
+    <div class="code reveal d1">
+      <div class="bar"><i></i><i></i><i></i><span>~/ws/my/hello.py</span></div>
+      <pre id="codePre"></pre>
+    </div>
+  </div>
+</section>
+
+<section id="gpu">
+  <div class="wrap">
+    <div class="eyebrow reveal">레슨 10 · GPU 두뇌 대결</div>
+    <h2 class="reveal d1">15초 동안, 공을 몇 개나<br><span class="g">터치할 수 있을까?</span></h2>
+    <p class="sub reveal d2">로봇은 공식 없이 공마다 1,258만 가지 자세를 모두 계산해 가장 가까운 자세를 고릅니다. 같은 일을 CPU와 GPU에게 시켰습니다.</p>
+    <div class="race reveal" id="race">
+      <div class="lane py"><div class="who"><b>순수 Python</b><span>for 문, 한 번에 하나</span></div><div class="track"><div class="fill" data-n="0"></div></div><div class="val" data-v="0">0<small>개</small></div></div>
+      <div class="lane cpu"><div class="who"><b>numpy · CPU</b><span>배열 단위 계산</span></div><div class="track"><div class="fill" data-n="4"></div></div><div class="val" data-v="4">0<small>개</small></div></div>
+      <div class="lane gpu"><div class="who"><b>GPU · WebGPU</b><span>수천 개를 동시에</span></div><div class="track"><div class="fill" data-n="23"></div></div><div class="val" data-v="23">0<small>개</small></div></div>
+      <div class="note"><span>실측: Windows 크롬, 내장 그래픽 AMD Radeon 780M · 터치마다 팔 이동 0.6초 포함</span><span>결과는 numpy와 GPU가 같은 자세를 찾았는지까지 확인합니다</span></div>
+    </div>
+    <div class="facts">
+      <div class="fact reveal"><div class="n">4.1<small style="font-size:16px;color:var(--dim)">초</small></div><p>numpy가 공 하나를 생각하는 시간</p></div>
+      <div class="fact reveal d1"><div class="n g">0.05<small style="font-size:16px;color:var(--dim)">초</small></div><p>GPU가 공 하나를 생각하는 시간</p></div>
+      <div class="fact reveal d2"><div class="n">약 4<small style="font-size:16px;color:var(--dim)">분</small></div><p>순수 Python이었다면 공 하나에</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="schools">
+  <div class="wrap">
+    <div class="eyebrow reveal">학교 도입</div>
+    <h2 class="reveal d1">다음 수업부터<br><span class="g">바로 쓸 수 있습니다.</span></h2>
+    <p class="sub reveal d2">특성화고·마이스터고의 로봇·전자·소프트웨어 과정, 메이커 교육, 대학 입문 수업을 위해 만들었습니다.</p>
+    <div class="school">
+      <div class="panel reveal">
+        <h3>필요한 것</h3>
+        <ul class="check">
+          <li><div>크롬 또는 엣지가 되는 PC <span>· 관리자 권한 필요 없음</span></div></li>
+          <li><div>인터넷 연결 <span>· 첫 접속 때 리눅스 이미지 67 MB</span></div></li>
+          <li><div>(선택) SO-101 로봇팔과 USB 케이블 <span>· 없으면 시뮬레이터로</span></div></li>
+          <li><div>(선택) WebGPU가 켜진 크롬 <span>· 레슨 10의 GPU 라운드</span></div></li>
+        </ul>
+      </div>
+      <div class="panel reveal d1">
+        <h3>선생님이 얻는 것</h3>
+        <ul class="check">
+          <li><div>모든 학생이 똑같은 환경 <span>· "제 PC만 안 돼요"가 사라짐</span></div></li>
+          <li><div>로봇 한 대로 반 전체 수업 <span>· 나머지는 시뮬레이터로 먼저</span></div></li>
+          <li><div>단계별 레슨 10개와 도전 과제 <span>· 고쳐 쓰는 파이썬 파일</span></div></li>
+          <li><div>오픈소스 MIT <span>· 수업에 맞게 자유롭게 수정</span></div></li>
+        </ul>
+      </div>
+    </div>
+    <div class="status reveal">
+      <span class="pill">PROTOTYPE</span>
+      <p>현재 모든 레슨은 실제 모터와 같은 통신 규칙의 시뮬레이터로 자동 시험을 통과했습니다. 실제 SO-101 팔에서의 시험은 진행 예정입니다. 실제 팔을 연결하면 관절마다 ±25°, 절반 속도로만 움직입니다.</p>
+    </div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap">
+    <div class="center">
+      <div class="eyebrow reveal">자주 묻는 질문</div>
+      <h2 class="reveal d1">궁금한 점</h2>
+    </div>
+    <div class="faq reveal">
+      <details><summary>정말 아무것도 설치하지 않나요?</summary><p>네. 리눅스, 파이썬, 로봇 라이브러리가 모두 웹페이지와 함께 내려와 탭 안에서 돌아갑니다. PC에 프로그램을 설치하지 않습니다. 리눅스 이미지는 다음 접속을 위해 브라우저 저장소에 보관되고, 학생이 고친 코드도 그 브라우저에 저장됩니다.</p></details>
+      <details><summary>어떤 브라우저에서 되나요?</summary><p>크롬과 엣지를 권장합니다. 실제 로봇 연결에 쓰는 Web Serial은 이 두 브라우저에만 있습니다. GPU 레슨은 WebGPU가 필요하며, Windows·macOS·ChromeOS의 크롬과 엣지에서는 기본으로 켜져 있습니다.</p></details>
+      <details><summary>학교 네트워크가 느리면요?</summary><p>첫 접속 때만 리눅스 이미지(67 MB)를 내려받고, 그다음부터는 브라우저에 저장된 것을 씁니다. 수업 전에 한 번 열어 두면 됩니다.</p></details>
+      <details><summary>실제 로봇은 안전한가요?</summary><p>실제 팔을 고르면 움직이는 레슨은 실행 전에 확인을 받고, 각 관절을 시작 자세에서 ±25° 안에서 절반 속도로만 움직입니다. 정지(Shift+F5)를 누르면 팔이 처음 자세로 돌아간 뒤 힘을 풉니다.</p></details>
+      <details><summary>비용이 드나요?</summary><p>소프트웨어는 MIT 라이선스의 오픈소스로 무료입니다. 실제 로봇 실습을 하려면 SO-101 로봇팔이 필요합니다.</p></details>
+    </div>
+  </div>
+</section>
+
+<section class="final">
+  <div class="wrap">
+    <h2 class="reveal">탭 하나로,<br><span class="g">로봇 수업을 시작하세요.</span></h2>
+    <p class="sub reveal d1" style="margin:0 auto">로봇이 없어도 지금 바로 3D 시뮬레이터로 첫 코드를 돌릴 수 있습니다.</p>
+    <div class="ctas reveal d2">
+      <a class="btn primary" href="app.html">WebRobot 열기 <span class="arr">→</span></a>
+      <a class="btn" href="https://github.com/ailab-kr/webrobot" target="_blank" rel="noopener">GitHub에서 보기</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <a class="logo" href="./" style="font-size:16px"><span>Web<b>Robot</b></span></a>
+    <span>오픈소스 피지컬 AI 교실 · MIT License</span>
+    <span class="sp" style="flex:1"></span>
+    <a href="app.html">앱 열기</a>
+    <a href="https://github.com/ailab-kr/webrobot" target="_blank" rel="noopener">GitHub</a>
+    <a href="https://github.com/pithings/unkernel" target="_blank" rel="noopener">unkernel</a>
+  </div>
+</footer>
+
+<script type="module" src="web/landing.mjs"></script>
+</body>
+</html>
