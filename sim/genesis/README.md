@@ -26,8 +26,14 @@ sh sim/genesis/run.sh                   # ws://localhost:8765 (the meshes on the
 Then open `lab.html` (on the dev server `http://localhost:8090/lab.html`, or the
 [published page](https://ailab-kr.github.io/webrobot/lab.html)) and press **⚡ 연결하고 시작**.
 
-Options: `--backend cpu|gpu|vulkan|metal` and `--host 0.0.0.0` for other machines. `TORCH=rocm6.4 sh setup.sh` installs a
-ROCm build of PyTorch instead of the CPU build.
+Options: `--backend cpu|gpu|cuda|amdgpu|metal` and `--host 0.0.0.0` for other machines. `TORCH=rocm6.4 sh setup.sh` installs
+a ROCm build of PyTorch instead of the CPU build (needed for `amdgpu`).
+
+**Backends.** Genesis 1.5 runs on `cpu`, `cuda` (NVIDIA), `amdgpu` (AMD ROCm on Linux, marked experimental) and `metal`
+(Apple). It has no Vulkan backend. Its compiler, Quadrants, does run on Vulkan (checked on a Radeon 780M under Windows),
+but Genesis shares its arrays with PyTorch without copying, and Quadrants does not offer that on Vulkan: forcing it
+stops with "Zero-copy not available for arch=vulkan". So an AMD GPU needs Linux with ROCm and a ROCm build of PyTorch,
+on a GPU that ROCm supports.
 
 **From another computer** (for example the published page on a laptop, the server on a lab PC): the page is HTTPS, so
 it needs `wss://`. Browsers block plain `ws://` from HTTPS pages, and Chrome asks before a public site may reach
@@ -63,6 +69,7 @@ nginx) does the same for a permanent server.
 | install | torch 2.15.0+cpu, genesis-world 1.5.0, Python 3.14 |
 | scene build | 45 s the first time (kernel compile), then about 6 to 20 s |
 | speed | about 6× real time (one arm, one cube, dt 10 ms, 4 substeps) |
+| many arms at once (Windows, CPU) | 64 arms: 12,300 arm-steps/s (1.9× real time); 512 arms: 14,500 arm-steps/s (0.3×) |
 | tracking | under 0.5° from the goal after 2 s, torque on |
 
 ## Known differences (not fixed here)
@@ -72,4 +79,5 @@ URDF the shoulder sits about 3 cm in front of the pan axis, and the gripper fram
 joint. So lessons that use `ik()` (5, 6) put the real (or simulated) tip a few cm away from where they aim. The physics
 lab shows this; correcting `so101.py` changes every lesson's numbers and is a separate decision.
 
-Not verified yet: GPU backends (only the CPU backend was run), and AMD ROCm builds of PyTorch.
+Not verified yet: the GPU backends (`cuda`, `amdgpu`, `metal`); only `cpu` was run. On the dev PC, `amdgpu` is not
+available on Windows, and WSL has no driver for the GPU.
