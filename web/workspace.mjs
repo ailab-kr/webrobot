@@ -15,7 +15,7 @@ from so101 import Arm
 with Arm() as arm:
     print("지금 자세:", {k: round(v, 1) for k, v in arm.read().items()})
     arm.move_to({"shoulder_pan": 30, "elbow_flex": -40}, seconds=1.5)
-    arm.go(20, 0, 15, seconds=1.5)      # 끝점을 (x=20, y=0, z=15) cm로
+    arm.go(28, 0, 15, seconds=1.5)      # 끝점을 (x=28, y=0, z=15) cm로
 `;
 const NAME = /^[A-Za-z0-9_\-][A-Za-z0-9_.\-]{0,60}$/;
 

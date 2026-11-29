@@ -63,6 +63,7 @@
   table { width: 100%; border-collapse: collapse; font: 12.5px ui-monospace, Consolas, monospace; }
   th, td { padding: 3px 10px; text-align: right; border-top: 1px solid #21262d; } th { color: var(--dim); font-weight: 600; } td:first-child, th:first-child { text-align: left; }
   td.big { color: var(--bad); font-weight: 700; }
+  td.hand { width: 34%; } td.hand input { width: 100%; accent-color: var(--phys); vertical-align: middle; } td.hand input:disabled { opacity: .35; }
   .bar { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
   #editor { flex: 1; min-height: 160px; overflow: hidden; }
   #term { margin: 0; height: 34%; min-height: 120px; overflow: auto; padding: 8px 12px; font: 12.5px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-word; background: var(--panel2); border-top: 1px solid var(--line); }
@@ -99,7 +100,7 @@
         </div>
       </div>
     </div>
-    <table><thead><tr><th>관절</th><th>명령</th><th>물리(실제)</th><th>차이</th></tr></thead><tbody id="joints"></tbody></table>
+    <table><thead><tr><th>관절</th><th>명령</th><th>물리(실제)</th><th>차이</th><th style="text-align:left">✋ 손으로 (힘 꺼짐일 때)</th></tr></thead><tbody id="joints"></tbody></table>
   </section>
   <section class="panel">
     <div class="bar">

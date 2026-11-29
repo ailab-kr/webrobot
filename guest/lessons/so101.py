@@ -10,9 +10,11 @@ degrees instead of raw servo steps:
 
 Angles: 0 degrees is servo step 2048 (the middle). 4096 steps = 360 degrees.
 
-Geometry (centimetres) used by ik() and fk(), the same numbers the page's 3D view is drawn with:
-    H  = 11.5  shoulder axis above the table      L1 = 11.6  shoulder -> elbow
-    L2 = 13.5  elbow -> wrist                     L3 = 10.0  wrist -> gripper tip
+Geometry (centimetres) used by ik() and fk(), the same numbers the page's 3D view is drawn with. They are the SO-101
+follower's, measured on its URDF (TheRobotStudio/SO-ARM100, so101_new_calib.urdf) posed in Genesis World:
+    H  = 11.66  shoulder axis above the table     S  = 3.04  shoulder axis in front of the pan axis
+    L1 = 11.6   shoulder -> elbow                 L2 = 13.5  elbow -> wrist
+    L3 = 15.94  wrist axis -> gripper tip (the URDF's gripper frame, between the jaw tips)
 At all zeros the upper arm points up, the forearm and gripper point forward: an "L".
 Coordinates: x forward, y to the robot's left, z up; the pan axis is at x = y = 0.
 
@@ -31,7 +33,7 @@ IDS = {name: k + 1 for k, name in enumerate(JOINTS)}
 STEPS_PER_DEG = 4096 / 360
 MIN_LIMIT, MAX_LIMIT, TORQUE, ACCEL, GOAL, PRESENT = 9, 11, 40, 41, 42, 56
 
-H, L1, L2, L3 = 11.5, 11.6, 13.5, 10.0
+H, S, L1, L2, L3 = 11.66, 3.04, 11.6, 13.5, 15.94
 REAL = os.environ.get("WEBROBOT_REAL") == "1"
 MAX_REAL_DEG = 25.0
 ACCEL_LIMIT = 50            # unit 100 steps/s^2; gentle on a real arm
@@ -57,7 +59,7 @@ def fk(q):
     t2 = t1 + 90 + q["elbow_flex"]
     t3 = t2 + q["wrist_flex"]
     s, c = lambda a: math.sin(math.radians(a)), lambda a: math.cos(math.radians(a))
-    r = L1 * s(t1) + L2 * s(t2) + L3 * s(t3)
+    r = S + L1 * s(t1) + L2 * s(t2) + L3 * s(t3)
     z = H + L1 * c(t1) + L2 * c(t2) + L3 * c(t3)
     pan = math.radians(q["shoulder_pan"])
     return r * math.cos(pan), r * math.sin(pan), z
@@ -73,7 +75,7 @@ def ik(x, y, z, pitch=90.0):
     r = math.hypot(x, y)
     p = math.radians(pitch)
     wr, wz = r - L3 * math.sin(p), z - L3 * math.cos(p)          # the wrist, one gripper length back
-    dx, dz = wr, wz - H
+    dx, dz = wr - S, wz - H                                        # from the shoulder axis
     c = (dx * dx + dz * dz - L1 * L1 - L2 * L2) / (2 * L1 * L2)   # law of cosines: the elbow angle
     if not -1.0 <= c <= 1.0:
         raise ValueError(f"({x:.1f}, {y:.1f}, {z:.1f}) cm is out of reach")

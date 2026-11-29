@@ -108,12 +108,12 @@ with ShowArm() as arm:
     def helix(t, T=6.0):                   # a rising spiral, three turns
         s = min(1.0, t / T)
         a = 3 * 2 * math.pi * s
-        return ik(20 + 5 * math.cos(a), 5 * math.sin(a), 8 + 13 * s)
+        return ik(28 + 5 * math.cos(a), 5 * math.sin(a), 8 + 13 * s)
 
     def rose(t, T=7.0, petals=5):          # a rose curve on the wall in front: r = cos(5θ)
         a = math.pi * min(1.0, t / T)
         r = 6 * math.cos(petals * a)
-        return ik(20, r * math.cos(a), 16 + r * math.sin(a))
+        return ik(28, r * math.cos(a), 16 + r * math.sin(a))
 
     arm.move_to(helix(0), 1.2)
     view("clear")
@@ -129,17 +129,17 @@ with ShowArm() as arm:
     view("reset")                          # the cube back where it starts
     down = 180
     keyframes(arm, [
-        ("상자 위로 날아가기", {**ik(*CUBE, 12, down), "gripper": 40, "wrist_roll": 0}, 1.6),
+        ("상자 위로 날아가기", {**ik(*CUBE, 6, down), "gripper": 40, "wrist_roll": 0}, 1.6),
         ("살금살금 내려가기", ik(*CUBE, 1.0, down), 1.1),
         ("꽉 잡기", {"gripper": 0}, 0.6),
-        ("번쩍 들어 올리기", ik(*CUBE, 14, down), 1.0),       # 20 cm: out of reach pointing down (try it)
+        ("번쩍 들어 올리기", ik(*CUBE, 14, 150), 1.0),        # high up the gripper tilts: pointing down, the wrist runs out of range (try 180)
         ("자랑하며 빙글", {"wrist_roll": 170}, 0.9),
         ("반대로 빙글", {"wrist_roll": -170}, 1.4),
         ("제자리", {"wrist_roll": 0}, 0.7),
-        ("목표로 비행", ik(*PLACE, 12, down), 1.8),
+        ("목표로 비행", ik(*PLACE, 12, 150), 1.8),
         ("사뿐히 내려놓기", ik(*PLACE, 1.5, down), 1.1),
         ("놓기", {"gripper": 40}, 0.5),
-        ("빠져나오기", ik(*PLACE, 14, down), 0.9),
+        ("빠져나오기", ik(*PLACE, 12, 150), 0.9),
     ])
 
     banner("ACT 5 · 피날레", "")

@@ -12,10 +12,10 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
-export const GEOM = { H: 11.5, L1: 11.6, L2: 13.5, L3: 10.0 };          // so101.py: H, L1, L2, L3
+export const GEOM = { H: 11.66, S: 3.04, L1: 11.6, L2: 13.5, L3: 15.94 };  // so101.py: H, S, L1, L2, L3 (the URDF's)
 export const CUBE_AT = [14.1, 14.1], PLACE_AT = [14.1, -14.1];             // 06_pick_and_place.py: CUBE, PLACE
 const CUBE = 2.4;                                                          // cube edge, cm
-const ROLL_AT = 4.5, JAW_FROM = 2.0;                                       // along the gripper, from the wrist axis
+const ROLL_AT = 6.1, JAW_FROM = 3.5;                                       // along the gripper, from the wrist axis (URDF: roll 6.1 cm)
 const JAW_LEN = GEOM.L3 - ROLL_AT - JAW_FROM;                              // jaws end at the tip
 const CONTACT_DEG = 29;                                                    // jaw opening that touches the cube
 const rad = (d) => (d * Math.PI) / 180;
@@ -155,7 +155,7 @@ export function createArm3D(container, opts = {}) {
   }
 
   // ---- the arm ----
-  const { H, L1, L2 } = GEOM;
+  const { H, S, L1, L2 } = GEOM;
   const base = new THREE.Group();
   base.add(at(box(12, 1.2, 10, printed, 0.5), 1, 0.6, 0));                // base plate
   base.add(at(box(7.2, 5.2, 6.4, printed, 0.8), 0, 3.6, 0));              // housing of the pan servo
@@ -164,10 +164,10 @@ export function createArm3D(container, opts = {}) {
 
   const pan = new THREE.Group(); scene.add(pan);
   pan.add(at(cyl(3.7, 1.0, hornMat, 48), 0, 6.7, 0));                     // turntable
-  pan.add(at(box(5.2, H - 7.4, 4.6, printed, 0.6), -0.6, 7.2 + (H - 7.4) / 2, 0));   // shoulder bracket
-  pan.add(at(servo("z"), -0.9, H, 0));
+  pan.add(at(box(5.2 + S, H - 7.4, 4.6, printed, 0.6), S / 2 - 0.6, 7.2 + (H - 7.4) / 2, 0));   // shoulder bracket
+  pan.add(at(servo("z"), S - 0.9, H, 0));
 
-  const shoulder = at(new THREE.Group(), 0, H, 0); pan.add(shoulder);
+  const shoulder = at(new THREE.Group(), S, H, 0); pan.add(shoulder);           // the shoulder axis is S in front of the pan axis
   shoulder.add(link(L1));
   shoulder.add(at(servo("z"), 0, L1, -0.1));
 
@@ -176,8 +176,8 @@ export function createArm3D(container, opts = {}) {
   elbow.add(at(servo("z"), 0, L2, 0.1));
 
   const wrist = at(new THREE.Group(), 0, L2, 0); elbow.add(wrist);
-  wrist.add(at(box(2.6, 2.6, 2.8, printed, 0.5), 0, 1.6, 0));
-  const rollServo = servo("y"); rollServo.position.set(0, 1.6, 0); rollServo.scale.setScalar(0.8);
+  wrist.add(at(box(2.6, ROLL_AT - 0.6, 2.8, printed, 0.5), 0, (ROLL_AT - 0.6) / 2, 0));
+  const rollServo = servo("y"); rollServo.position.set(0, ROLL_AT - 2.6, 0); rollServo.scale.setScalar(0.8);
   wrist.add(rollServo);
 
   const roll = at(new THREE.Group(), 0, ROLL_AT, 0); wrist.add(roll);

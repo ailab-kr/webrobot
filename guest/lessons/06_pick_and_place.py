@@ -5,7 +5,7 @@ from so101 import Arm
 CUBE = (14.1, 14.1)       # x, y of the cube (left front)
 PLACE = (14.1, -14.1)     # x, y of the target pad (right front)
 GRIP_Z = 1.0              # tip height when gripping (the cube is 2.4 cm tall)
-SAFE_Z = 12.0             # travel height
+SAFE_Z = 6.0              # travel height (pointing down, the long gripper puts the wrist 16 cm higher)
 DOWN = 180                # pitch: gripper pointing straight down
 OPEN, CLOSED = 40, 0
 
