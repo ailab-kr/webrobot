@@ -113,8 +113,8 @@ def main():
             "controls": [{"id": "train", "kind": "toggle", "label": "학습하기 (끄면 일시정지)", "value": True},
                          {"id": "watch", "kind": "button", "label": "▶ 지금 실력 보기 (실제 속도)"},
                          {"id": "restart", "kind": "button", "label": "↺ 처음부터 다시 배우기"}],
-            "charts": [{"id": "score", "title": "평균 점수 (한 판)", "series": ["점수"]},
-                       {"id": "reach", "title": "반복마다 목표에 닿은 횟수", "series": ["도달"]}],
+            "charts": [{"id": "score", "title": "평균 점수 (한 판)", "series": ["점수"], "x": "학습 반복"},
+                       {"id": "reach", "title": "반복마다 목표에 닿은 횟수", "series": ["도달"], "x": "학습 반복"}],
             "about": f"드론 {n:,}대가 동시에 연습합니다. 처음엔 프로펠러를 아무렇게나 돌려 떨어지지만, 목표에 가까워지면 점수를 받고 "
                      "떨어지면 점수를 잃으면서 점점 잘 날게 돼요. 화면에는 그중 9대만 보여요. 아무도 비행 규칙을 알려 주지 않았어요!"})
 

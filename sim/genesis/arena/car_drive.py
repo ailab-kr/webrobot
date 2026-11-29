@@ -143,10 +143,10 @@ def main():
         objects.append({"id": f"r{i}", "shape": "box", "size": [length + 0.06, ROAD_W, 0.002], "color": "#424242", "static": [mx, my, 0.001, *yaw_quat(yaw)]})
         objects.append({"id": f"l{i}", "shape": "box", "size": [length + 0.01, 0.04, 0.003], "color": "#fdd835", "static": [mx, my, 0.003, *yaw_quat(yaw)]})
     C.send({"type": "scene", "title": "자율주행 자동차", "objects": objects, "keys": True,
-            "camera": {"pos": [0, -5.5, 4.0], "lookat": [0, 0, 0]},
+            "camera": {"pos": [0, -5.5, 4.0], "lookat": [0, 0, 0]}, "follow": "car",
             "images": [{"id": "camera", "title": "자동차 카메라"}, {"id": "brain", "title": "인공지능이 보는 것 (노란 선, 파란 띠 = 앞을 보는 곳)"}],
-            "charts": [{"id": "steer", "title": "핸들 (−1 오른쪽 … +1 왼쪽)", "series": ["핸들"]},
-                       {"id": "loss", "title": "AI 학습 오차", "series": ["오차"]}],
+            "charts": [{"id": "steer", "title": "핸들 (−1 오른쪽 … +1 왼쪽)", "series": ["핸들"], "x": "시간 (초)"},
+                       {"id": "loss", "title": "AI 학습 오차 (🧠을 누르면 그려져요)", "series": ["오차"], "x": "학습 단계"}],
             "controls": [{"id": "mode", "kind": "select", "label": "누가 운전할까?", "value": "manual",
                           "options": [["manual", "① 내가 직접 (방향키)"], ["vision", "② 영상 처리 자율주행"], ["ai", "③ 따라 배운 AI"]]},
                          {"id": "speed", "kind": "slider", "label": "속도 (m/s)", "min": 0.1, "max": 1.2, "step": 0.05, "value": 0.5},

@@ -62,9 +62,9 @@ def main():
     objects += [{"id": f"wp{i}", "shape": "sphere", "size": 0.025, "color": "#ffb300", "opacity": 0.5, "static": [*p, 1, 0, 0, 0]}
                 for i, p in enumerate(ROUTE[:-1])]
     C.send({"type": "scene", "title": "드론 조종사 되기", "objects": objects, "controls": controls,
-            "camera": {"pos": [2.6, -2.6, 2.0], "lookat": [0, 0, 0.8]},
-            "charts": [{"id": "height", "title": "높이 (m)", "series": ["목표", "드론"]},
-                       {"id": "err", "title": "목표까지 거리 (m)", "series": ["거리"]}],
+            "camera": {"pos": [2.6, -2.6, 2.0], "lookat": [0, 0, 0.8]}, "follow": "drone",
+            "charts": [{"id": "height", "title": "높이 (m)", "series": ["목표", "드론"], "x": "시간 (초)"},
+                       {"id": "err", "title": "목표까지 거리 (m)", "series": ["거리"], "x": "시간 (초)"}],
             "about": "P는 목표에서 멀수록 세게 당기는 힘, D는 빠르게 움직일 때 거는 브레이크, I는 오래 남은 오차를 조금씩 메우는 힘이에요. "
                      "'P만'을 골라 흔들림을 보고, D를 올려 흔들림이 멎는지 확인해 보세요."})
 
