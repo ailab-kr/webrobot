@@ -78,9 +78,15 @@ The lab found that `guest/lessons/so101.py` used a simplified arm: the shoulder 
 It now uses the URDF's numbers: the shoulder 3.04 cm in front of the pan axis (`S`), and 15.94 cm from the wrist to
 the gripper frame. Commanded through `ik()`, the simulated tip lands within a few mm of the target.
 
-**Picking the cube does not work in physics yet.** Lesson 6 runs to the end, but the jaws push the cube aside
-instead of closing on it. Shifting the target sideways did not help either. The gripper's contact (collision shapes,
-how far the jaw opens, friction, the force when it closes) needs tuning.
+**Picking the cube works** (lesson 6 carries it to within about 1 cm of the pad), after two findings:
+
+- Genesis turns each robot mesh into one convex hull by default (`decompose_robot_error_threshold` = inf). The hull
+  of the gripper body filled the space between the jaws, so nothing could be gripped. `server.py` now asks for a
+  convex decomposition (CoACD, threshold 0.15, as Genesis does for objects); the first build takes longer, then it is
+  cached.
+- An open gripper's gap is not at its tip: the moving jaw swings out, so the middle of the gap is about 2 cm further
+  from the robot than the closed tip. Lesson 6 aims the tip 2 cm closer to the robot (`GAP`), and waits 0.5 s after
+  closing (a servo reaches its goal after the command). A real SO-101 has the same geometry.
 
 Not verified yet: the GPU backends (`cuda`, `amdgpu`, `metal`); only `cpu` was run. On the dev PC, `amdgpu` is not
 available on Windows, and WSL has no driver for the GPU.
