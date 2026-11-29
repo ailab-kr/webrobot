@@ -83,7 +83,11 @@ class World:
         self.scene = gs.Scene(show_viewer=False, sim_options=gs.options.SimOptions(dt=dt, substeps=4),
                               rigid_options=gs.options.RigidOptions(enable_collision=True))
         self.scene.add_entity(gs.morphs.Plane())
-        self.arm = self.scene.add_entity(gs.morphs.URDF(file=urdf, fixed=True, pos=tuple(-PAN_AXIS)))
+        # decompose_robot_error_threshold: Genesis turns each robot mesh into ONE convex hull by default, and the hull
+        # of the gripper body fills the space between the jaws, so nothing can ever be gripped. Split into convex
+        # parts (CoACD, as Genesis does for objects) the jaws keep their gap. The first build takes longer (cached).
+        self.arm = self.scene.add_entity(gs.morphs.URDF(file=urdf, fixed=True, pos=tuple(-PAN_AXIS),
+                                                        decompose_robot_error_threshold=0.15))
         self.cube = self.scene.add_entity(gs.morphs.Box(size=(CUBE_SIZE,) * 3, pos=(*CUBE_AT, CUBE_SIZE / 2)),
                                           material=gs.materials.Rigid(friction=1.5, rho=400))
         self.scene.build()

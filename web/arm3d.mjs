@@ -291,7 +291,7 @@ export function createArm3D(container, opts = {}) {
     const opening = shown[5];
     grasp.getWorldPosition(v);
     cube.getWorldPosition(cubeWorld);
-    if (!cubeState.held && !cubeState.falling && opening < CONTACT_DEG + 3 && opening > CONTACT_DEG - 12 && v.distanceTo(cubeWorld) < 2.2) {
+    if (!cubeState.held && !cubeState.falling && opening < CONTACT_DEG + 3 && opening > CONTACT_DEG - 12 && v.distanceTo(cubeWorld) < 3.0) {   // the open jaws' gap reaches ~2 cm past the tip
       grasp.attach(cube); cubeState.held = true; return true;
     }
     if (cubeState.held && opening > CONTACT_DEG + 5) {
