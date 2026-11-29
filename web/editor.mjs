@@ -24,6 +24,17 @@ const errorLine = StateField.define({
   provide: (f) => EditorView.decorations.from(f),
 });
 
+// the student edition (kids.html): light, larger type, the default (light) highlighting
+const lightTheme = EditorView.theme({
+  "&": { height: "100%", fontSize: "16px", backgroundColor: "#fffdf8", color: "#1f2638" },
+  ".cm-scroller": { fontFamily: "ui-monospace, Consolas, 'D2Coding', monospace", lineHeight: "1.65" },
+  ".cm-gutters": { backgroundColor: "#fbf3e4", color: "#a8957a", borderRight: "2px solid #eadfcd" },
+  ".cm-activeLine": { backgroundColor: "#fff3d6" }, ".cm-activeLineGutter": { backgroundColor: "#f6e6c3" },
+  ".cm-cursor": { borderLeftColor: "#3b82f6", borderLeftWidth: "2px" },
+  ".cm-selectionBackground, &.cm-focused .cm-selectionBackground": { backgroundColor: "#bfdbfe !important" },
+  ".cm-errorLine": { backgroundColor: "#fecdd3" },
+  "&.cm-focused": { outline: "none" },
+});
 const theme = EditorView.theme({
   "&": { height: "100%", fontSize: "13px", backgroundColor: "#010409" },
   ".cm-scroller": { fontFamily: "ui-monospace, Consolas, 'D2Coding', monospace", lineHeight: "1.5" },
@@ -33,7 +44,8 @@ const theme = EditorView.theme({
   "&.cm-focused": { outline: "none" },
 });
 
-export function createEditor(parent, { onChange, onRun, onStop, onCursor } = {}) {
+/** opts.light: the student edition's light theme. */
+export function createEditor(parent, { onChange, onRun, onStop, onCursor, light = false } = {}) {
   const states = new Map();   // path -> EditorState
   let path = null, readOnly = false;
 
@@ -46,7 +58,7 @@ export function createEditor(parent, { onChange, onRun, onStop, onCursor } = {})
     indentWithTab,
   ]));
   const extensions = () => [
-    basicSetup, python(), oneDark, theme, keys, errorLine,
+    basicSetup, python(), ...(light ? [lightTheme] : [oneDark, theme]), keys, errorLine,
     indentUnit.of("    "), EditorState.tabSize.of(4),
     EditorState.readOnly.of(readOnly),
     EditorView.updateListener.of((u) => {

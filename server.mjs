@@ -1,5 +1,5 @@
 // Development server for the browser page. No dependencies.
-//   /                -> web/landing.html          /app.html -> web/index.html (the app)   /learn.html -> web/learn.html
+//   /                -> web/landing.html          /app.html -> web/index.html (the app)   /learn.html, /kids.html -> web/
 //   /src/*, /guest/*, /web/*   -> project files
 //   /unkernel/*      -> node_modules/unkernel/dist/* (the SDK, the kernel wasm)
 //   /distros/<name>.erofs -> the image fetchDistro() keeps in ~/.cache/unkernel (served with Range requests)
@@ -32,6 +32,7 @@ createServer(async (req, res) => {
     if (p === "/") file = join(ROOT, "web/landing.html");
     else if (p === "/app.html") file = join(ROOT, "web/index.html");
     else if (p === "/learn.html") file = join(ROOT, "web/learn.html");
+    else if (p === "/kids.html") file = join(ROOT, "web/kids.html");
     else if (p.startsWith("/unkernel/")) file = join(ROOT, "node_modules/unkernel/dist", normalize(p.slice(10)));
     else if (p.startsWith("/vendor/") && VENDOR.some((v) => p.startsWith(`/vendor/${v}/`))) file = join(ROOT, "node_modules", normalize(p.slice(8)));
     else if (p.startsWith("/three/build/")) file = join(ROOT, "node_modules/three/build", normalize(p.slice(13)));

@@ -199,6 +199,28 @@ try {
   await open(`lessons/${L(6)}`);
   await page.screenshot({ path: "work/web-e2e.png" });
   log("screenshot: work/web-e2e.png");
+
+  // the student edition (kids.html, the same engine): wake the simulator, mission 5 succeeds and earns a star, an
+  // error gets Robi's plain-words explanation, the sliders move the arm when no program holds it
+  await page.goto(new URL("kids.html?lesson=5", BASE).href);
+  await page.waitForSelector(".cm-editor .cm-line");
+  await page.click('.choice[data-src="sim"]');
+  await page.waitForFunction(() => window.webrobotKids?.rt.vm && document.getElementById("wake").hidden, null, { timeout: 15 * 60_000 });
+  const kidsIdle = () => page.waitForFunction(() => !document.getElementById("run").disabled && document.getElementById("stop").disabled, null, { timeout: 15 * 60_000 });
+  await page.click("#run"); await page.waitForTimeout(500); await kidsIdle();
+  const kids = await page.evaluate(() => ({ robi: document.getElementById("robi").textContent, done: window.webrobotKids.done, trail: window.webrobotView?.state.trail ?? 0,
+    out: document.getElementById("out").textContent }));
+  expect(/미션 성공|다시 성공/.test(kids.robi) && kids.done.includes("lessons/05_draw_shape.py") && kids.trail > 50 && /완성/.test(kids.out) && !/@@view|^\$ /m.test(kids.out),
+    `student edition: mission 5 succeeds (${kids.robi.slice(0, 12)}), has its star, draws the heart (${kids.trail} points), shows only the program's output`);
+  await page.evaluate(() => { const v = window.webrobotEditor.view; v.dispatch({ changes: { from: 0, insert: "prnt('hi')\n" } }); });
+  await page.click("#run"); await page.waitForTimeout(500); await kidsIdle();
+  const kidErr = await page.textContent("#robi");
+  expect(/1번째 줄/.test(kidErr) && /prnt/.test(kidErr), `student edition: Robi explains the error (${kidErr.slice(0, 60)}…)`);
+  await page.click('.node[data-k="1"]');
+  await page.evaluate(() => { const s = document.querySelector("#sliders input"); s.value = 45; s.dispatchEvent(new Event("input")); });
+  await page.waitForTimeout(300);
+  expect((await page.textContent("#jv0")) === "45°", "student edition: a slider moves the simulated arm");
+  await page.screenshot({ path: "work/web-e2e-kids.png" });
 } catch (e) {
   ok = false; log(`error: ${e.message}`);
   await page.screenshot({ path: "work/web-e2e-error.png" }).catch(() => {});
