@@ -416,7 +416,7 @@ async function boot() {
   $("boot").disabled = true; $("source").disabled = true; $("welcomeStart").disabled = true;
   $("runFile").disabled = true; $("runFile").textContent = "⏳ 준비 중";      // ▶ waits for the boot it started
   const src = $("source").value;
-  if (src === "serial2") say("두 팔 모드: 먼저 팔로워(모터 전원이 연결된, 움직일 팔)의 포트를 고르세요. 리더 팔은 시작한 뒤 '🦾 리더 팔 연결'로 연결합니다. 어느 포트인지 모르겠으면 아무거나 고르고 '로봇 진단' 레슨으로 확인하세요.");
+  if (src === "serial2") say("두 팔 모드: 이 사이트에 허용된(Paired) 두 포트를 함께 열고, 모터 전압으로 리더·팔로워를 구분합니다. 처음 쓰는 PC에서는 포트 선택 창이 뜨니 팔 하나씩 고르세요.");
   const ok = await rt.boot(src, { baud: $("baud").value });
   if (ok) {
     $("boot").textContent = "✓ 연결됨";
