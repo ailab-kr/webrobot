@@ -79,8 +79,8 @@ async function start() {
     state("물리 서버 연결 중", "warn");
     const hello = await port.connect();
     localStorage.setItem("webrobot.lab.server", url);
-    const host = new URL(url.replace(/^ws/, "http")).hostname;
-    await view.setRobot(hello, hello.meshes.replace("{host}", host).replace(/^http:/, url.startsWith("wss:") ? "https:" : "http:"));
+    // the meshes come from the same server and port, over http(s)
+    await view.setRobot(hello, new URL(hello.meshes, url.replace(/^ws/, "http")).href);
     $("connect").hidden = true;
     say(`물리 서버: ${url} · Genesis 백엔드 ${hello.backend} · dt ${hello.dt}s`);
   } catch (e) {

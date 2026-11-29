@@ -14,22 +14,24 @@ WebSocket ws://HOST:PORT/ (JSON):
             positions in cm in the robot frame WebRobot uses (origin on the base's pan axis, x forward, z up)
   client -> {"type":"cmd", goal: [6 steps], torque: [6 0/1]}      what the guest wrote to the servos
   client -> {"type":"reset"}                                     the arm home, the cube back on its spot
-HTTP  http://HOST:PORT+1/meshes/<file>.stl                      the URDF's meshes, for the page to draw
+HTTP  http://HOST:PORT/meshes/<file>.stl (same port)           the URDF's meshes, for the page to draw
+
+One port for both, so a single tunnel or reverse proxy (https/wss) is enough, e.g.:
+    cloudflared tunnel --url http://localhost:8765    ->  wss://<name>.trycloudflare.com in the page
 """
 import argparse
 import asyncio
-import functools
-import http.server
 import json
 import math
 import os
-import threading
 import time
 import xml.etree.ElementTree as ET
 
 import numpy as np
 import genesis as gs
 import websockets
+from websockets.datastructures import Headers
+from websockets.http11 import Response
 
 JOINTS = ["shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_roll", "gripper"]
 # WebRobot's angles (guest/lessons/so101.py: 0 degrees = step 2048) -> this URDF's ("new calibration": the middle of
@@ -145,19 +147,23 @@ async def main():
     print(f"genesis: SO-101 ready on {args.backend} in {time.time() - t0:.1f} s", flush=True)
     visuals = urdf_visuals(args.urdf)
 
-    # the meshes, over plain HTTP with CORS (the page is on another origin)
+    # the meshes, as plain HTTP on the WebSocket's own port, with CORS (the page is on another origin)
     mesh_dir = os.path.join(os.path.dirname(os.path.abspath(args.urdf)), "assets")
-    class Meshes(http.server.SimpleHTTPRequestHandler):
-        def __init__(self, *a, **k): super().__init__(*a, directory=mesh_dir, **k)
-        def translate_path(self, path): return super().translate_path(path.removeprefix("/meshes"))
-        def end_headers(self): self.send_header("Access-Control-Allow-Origin", "*"); self.send_header("Cache-Control", "max-age=86400"); super().end_headers()
-        def log_message(self, *a): pass
-    httpd = http.server.ThreadingHTTPServer((args.host, args.port + 1), Meshes)
-    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    meshes = {n: open(os.path.join(mesh_dir, n), "rb").read() for n in os.listdir(mesh_dir) if n.lower().endswith(".stl")}
+    def http_files(connection, request):
+        if request.headers.get("Upgrade", "").lower() == "websocket":
+            return None                                  # a WebSocket: carry on
+        name = request.path.split("?")[0].removeprefix("/meshes/")
+        cors = [("Access-Control-Allow-Origin", "*")]
+        if name in meshes:
+            return Response(200, "OK", Headers([("Content-Type", "model/stl"), ("Cache-Control", "max-age=86400"), *cors]), meshes[name])
+        if request.path in ("/", "/health"):
+            return Response(200, "OK", Headers([("Content-Type", "text/plain"), *cors]), b"WebRobot Genesis server: open lab.html and connect with the ws(s):// address of this server\n")
+        return Response(404, "Not Found", Headers(cors), b"not found\n")
 
     clients = set()
     hello = {"type": "hello", "backend": args.backend, "dt": world.dt, "joints": JOINTS, "links": visuals,
-             "meshes": f"http://{{host}}:{args.port + 1}/meshes/", "cube": {"size": CUBE_SIZE * 100}}
+             "meshes": "/meshes/", "cube": {"size": CUBE_SIZE * 100}}
 
     async def session(ws):
         clients.add(ws)
@@ -187,8 +193,8 @@ async def main():
                 websockets.broadcast(clients, msg)
             await asyncio.sleep(max(0.0, last + world.dt - time.perf_counter()))
 
-    async with websockets.serve(session, args.host, args.port, max_size=2**20):
-        print(f"genesis: ws://{args.host}:{args.port}/  meshes http://{args.host}:{args.port + 1}/meshes/", flush=True)
+    async with websockets.serve(session, args.host, args.port, max_size=2**20, process_request=http_files):
+        print(f"genesis: ws://{args.host}:{args.port}/  (meshes on the same port: /meshes/)", flush=True)
         await physics()
 
 
