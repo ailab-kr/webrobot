@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>로봇 탐험 교실 · WebRobot 학생용</title>
+<meta name="description" content="초·중·고 학생용 WebRobot. 로비와 함께 미션을 골라 코드를 실행하고, 화면 속 로봇팔(또는 진짜 로봇)을 움직여 보세요.">
+<meta name="theme-color" content="#fff7ec">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="WebRobot">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:url" content="https://ailab-kr.github.io/webrobot/kids.html">
+<meta property="og:title" content="로봇 탐험 교실 · WebRobot 학생용">
+<meta property="og:description" content="미션을 고르고 ▶ 실행! 브라우저 속 로봇팔을 파이썬으로 움직여요. 초·중·고 학생용.">
+<meta property="og:image" content="https://ailab-kr.github.io/webrobot/og/kids.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://ailab-kr.github.io/webrobot/og/kids.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='10' y='14' width='44' height='38' rx='14' fill='%233b82f6'/%3E%3Ccircle cx='25' cy='32' r='6' fill='%23fff'/%3E%3Ccircle cx='39' cy='32' r='6' fill='%23fff'/%3E%3Ccircle cx='32' cy='8' r='5' fill='%23f59e0b'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<script type="importmap">
+{ "imports": {
+  "three": "./three/build/three.module.js",
+  "three/addons/": "./three/addons/",
+  "codemirror": "./vendor/codemirror/dist/index.js",
+  "@codemirror/autocomplete": "./vendor/@codemirror/autocomplete/dist/index.js",
+  "@codemirror/commands": "./vendor/@codemirror/commands/dist/index.js",
+  "@codemirror/lang-python": "./vendor/@codemirror/lang-python/dist/index.js",
+  "@codemirror/language": "./vendor/@codemirror/language/dist/index.js",
+  "@codemirror/lint": "./vendor/@codemirror/lint/dist/index.js",
+  "@codemirror/search": "./vendor/@codemirror/search/dist/index.js",
+  "@codemirror/state": "./vendor/@codemirror/state/dist/index.js",
+  "@codemirror/streamparser": "./vendor/@codemirror/streamparser/dist/index.js",
+  "@codemirror/theme-one-dark": "./vendor/@codemirror/theme-one-dark/dist/index.js",
+  "@codemirror/view": "./vendor/@codemirror/view/dist/index.js",
+  "@lezer/common": "./vendor/@lezer/common/dist/index.js",
+  "@lezer/highlight": "./vendor/@lezer/highlight/dist/index.js",
+  "@lezer/lr": "./vendor/@lezer/lr/dist/index.js",
+  "@lezer/python": "./vendor/@lezer/python/dist/index.js",
+  "@marijn/find-cluster-break": "./vendor/@marijn/find-cluster-break/src/index.js",
+  "crelt": "./vendor/crelt/index.js",
+  "style-mod": "./vendor/style-mod/src/style-mod.js",
+  "w3c-keyname": "./vendor/w3c-keyname/index.js"
+} }
+</script>
+<style>
+  :root {
+    --bg: #fff7ec; --paper: #ffffff; --cream: #fffaf2; --ink: #1f2638; --dim: #5b6478; --mute: #8a93a6; --line: #eadfcd;
+    --sky: #3b82f6; --mint: #10b981; --sun: #f59e0b; --coral: #f43f5e; --grape: #8b5cf6; --teal: #06b6d4;
+    --font: "Pretendard Variable", Pretendard, system-ui, -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    --mono: ui-monospace, "JetBrains Mono", Consolas, "D2Coding", monospace;
+    --shadow: 0 2px 0 #00000008, 0 12px 30px -12px #6b4a1a30;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 var(--font); letter-spacing: -0.01em; -webkit-font-smoothing: antialiased;
+    background-image: radial-gradient(#e9dcc6 1.2px, transparent 1.2px); background-size: 26px 26px; }
+  button { font: inherit; cursor: pointer; color: inherit; }
+  a { color: var(--sky); }
+  [hidden] { display: none !important; }
+
+  /* top bar (as in the student guide) */
+  .top { position: sticky; top: 0; z-index: 40; background: #fff7ecee; backdrop-filter: blur(10px); border-bottom: 2px solid var(--line); }
+  .top .in { display: flex; align-items: center; gap: 12px; height: 62px; padding: 0 18px; max-width: 1500px; margin: 0 auto; }
+  .brand { display: flex; align-items: center; gap: 9px; font-weight: 900; font-size: 19px; text-decoration: none; color: var(--ink); white-space: nowrap; }
+  .brand small { font-weight: 600; color: var(--dim); font-size: 13.5px; }
+  .sp { flex: 1; }
+  .levels { display: flex; background: #f1e6d4; border-radius: 999px; padding: 4px; gap: 2px; }
+  .levels button { border: 0; background: transparent; padding: 6px 13px; border-radius: 999px; font-weight: 700; font-size: 14px; color: var(--dim); white-space: nowrap; }
+  .levels button.on { background: var(--paper); color: var(--ink); box-shadow: 0 2px 6px #0000001a; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; font-size: 14px; background: var(--paper); border: 2px solid var(--line); border-radius: 999px; padding: 5px 12px; white-space: nowrap; text-decoration: none; color: var(--ink); }
+  .status { --c: var(--mute); }
+  .status i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 25%, transparent); }
+  .status.warn { --c: var(--sun); } .status.ok { --c: var(--mint); } .status.bad { --c: var(--coral); }
+  .status.warn i { animation: pulse 1s infinite; } @keyframes pulse { 50% { opacity: .35; } }
+
+  /* buttons */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 16px; padding: 11px 20px; font-weight: 900; font-size: 17px; color: #fff;
+    background: var(--c, var(--sky)); box-shadow: 0 5px 0 color-mix(in srgb, var(--c, var(--sky)) 65%, #000); transition: transform .08s, box-shadow .08s; white-space: nowrap; }
+  .btn:hover:not(:disabled) { transform: translateY(-1px); }
+  .btn:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 1px 0 color-mix(in srgb, var(--c, var(--sky)) 65%, #000); }
+  .btn:disabled { filter: grayscale(.7); opacity: .55; cursor: default; }
+  .btn.go { --c: var(--mint); font-size: 20px; padding: 12px 26px; } .btn.stop { --c: var(--coral); } .btn.sun { --c: var(--sun); }
+  .btn.soft { color: var(--ink); background: var(--paper); border: 2px solid var(--line); box-shadow: 0 4px 0 var(--line); font-size: 15px; padding: 9px 14px; }
+  .chipbtn { border: 2px solid #ffffff40; background: #0b1220b0; color: #e6edf6; border-radius: 12px; padding: 5px 11px; font-weight: 700; font-size: 13.5px; backdrop-filter: blur(4px); }
+
+  /* mission map */
+  .map { max-width: 1500px; margin: 16px auto 0; padding: 0 18px; }
+  .map .box { background: var(--paper); border: 2.5px solid var(--ink); border-radius: 24px; box-shadow: 5px 5px 0 var(--ink); padding: 12px 18px; display: flex; align-items: center; gap: 16px; overflow-x: auto; }
+  .map .title { font-weight: 900; font-size: 16px; white-space: nowrap; }
+  .map .title small { display: block; font-weight: 600; color: var(--dim); font-size: 12.5px; }
+  .nodes { display: flex; gap: 8px; position: relative; padding: 4px 2px 6px; }
+  .node { position: relative; border: 0; background: none; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 82px; }
+  .node .dot { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; font-size: 25px; background: var(--paper); border: 3px solid var(--c); box-shadow: 0 4px 0 var(--c); transition: transform .15s; position: relative; }
+  .node:hover .dot { transform: translateY(-3px) rotate(-4deg); }
+  .node .lbl { font-size: 12px; font-weight: 800; line-height: 1.25; text-align: center; color: var(--ink); }
+  .node .no { position: absolute; top: -4px; left: 6px; background: var(--c); color: #fff; font: 800 11px var(--mono); border-radius: 8px; padding: 1px 6px; border: 2px solid #fff; }
+  .node.on .dot { background: color-mix(in srgb, var(--c) 22%, #fff); transform: scale(1.08); box-shadow: 0 4px 0 var(--c), 0 0 0 5px color-mix(in srgb, var(--c) 25%, transparent); }
+  .node.done .dot::after { content: "★"; position: absolute; top: -6px; right: -6px; background: var(--sun); color: #fff; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; border: 2px solid #fff; }
+  .node.later { opacity: .45; } .node.later:hover { opacity: .9; }
+
+  /* main */
+  main { max-width: 1500px; margin: 16px auto 24px; padding: 0 18px; display: grid; grid-template-columns: minmax(380px, 1fr) minmax(460px, 1.15fr); gap: 18px; align-items: start; }
+  .card { background: var(--paper); border: 2px solid var(--line); border-radius: 24px; box-shadow: var(--shadow); }
+  .card h3 { margin: 0; font-size: 17px; display: flex; align-items: center; gap: 8px; }
+
+  /* the robot stage */
+  .stage { padding: 12px; position: sticky; top: 76px; }
+  .stage .head { display: flex; align-items: center; gap: 8px; padding: 2px 4px 10px; }
+  .stage .head .sp { flex: 1; }
+  #viewWrap { position: relative; height: min(56vh, 520px); min-height: 300px; border-radius: 18px; overflow: hidden; border: 3px solid var(--ink); background: #0b0f14; }
+  #view { position: absolute; inset: 0; }
+  #view canvas { display: block; }
+  #viewTools { position: absolute; top: 10px; right: 10px; display: flex; gap: 6px; z-index: 2; }
+  #tip { position: absolute; left: 10px; top: 10px; z-index: 2; font: 700 12.5px var(--mono); color: #cfe0ff; background: #0b1220b0; border-radius: 10px; padding: 4px 9px; }
+  #viewBanner { position: absolute; left: 50%; top: 48px; transform: translateX(-50%); z-index: 2; min-width: 230px; max-width: 90%; text-align: center; background: #fffaf2; color: var(--ink); border: 3px solid var(--ink); border-radius: 18px; padding: 8px 18px 10px; box-shadow: 4px 4px 0 var(--ink); }
+  #viewBanner .t { font-size: 13px; font-weight: 800; color: var(--dim); } #viewBanner .b { font-size: 26px; font-weight: 900; line-height: 1.25; } #viewBanner .s { font-size: 13px; color: var(--dim); font-weight: 600; }
+  #viewBanner .t:empty, #viewBanner .s:empty { display: none; }
+  .wake { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #1e3a6bf2, #0b1220f8); color: #fff; padding: 20px; text-align: center; }
+  .wake h2 { margin: 8px 0 4px; font-size: 26px; font-weight: 900; letter-spacing: -0.03em; }
+  .wake p { margin: 0 0 18px; color: #cbd5e1; font-weight: 600; }
+  .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 460px; margin: 0 auto; }
+  .choice { border: 3px solid #fff; background: #ffffff12; border-radius: 20px; padding: 16px 12px; color: #fff; font-weight: 800; font-size: 16px; display: flex; flex-direction: column; align-items: center; gap: 6px; transition: transform .1s, background .2s; }
+  .choice:hover { transform: translateY(-3px); background: #ffffff22; } .choice .e { font-size: 36px; } .choice small { font-weight: 600; color: #cbd5e1; font-size: 13px; }
+  .choice.main { background: var(--sun); border-color: #fde68a; color: var(--ink); } .choice.main small { color: #5b4500; }
+  .steps { list-style: none; margin: 14px auto 0; padding: 0; display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; max-width: 520px; }
+  .steps li { background: #ffffff18; border-radius: 999px; padding: 5px 12px; font-size: 13.5px; font-weight: 700; color: #cbd5e1; }
+  .steps li.active { background: var(--sun); color: var(--ink); } .steps li.done { background: var(--mint); color: #fff; } .steps li.fail { background: var(--coral); color: #fff; }
+  .robi-bob { animation: bob 2.6s ease-in-out infinite; } @keyframes bob { 50% { transform: translateY(-8px); } }
+  .hands { margin-top: 12px; padding: 4px; }
+  .hands summary { cursor: pointer; font-weight: 800; padding: 6px 4px; list-style: none; display: flex; align-items: center; gap: 8px; }
+  .hands summary::-webkit-details-marker { display: none; }
+  .hands summary::after { content: "▾"; margin-left: auto; color: var(--dim); }
+  .hands .note { font-size: 13.5px; color: var(--dim); padding: 0 4px 6px; }
+  .sliders { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; padding: 0 4px 6px; }
+  .sliders label { display: grid; grid-template-columns: 1fr auto; font-size: 14px; font-weight: 700; gap: 0 8px; }
+  .sliders input { grid-column: 1 / -1; width: 100%; accent-color: var(--sky); }
+  .sliders input:disabled { accent-color: #cbd5e1; }
+  .sliders span { font: 600 12.5px var(--mono); color: var(--dim); }
+
+  /* mission and code */
+  .side { display: grid; gap: 14px; }
+  .mission { padding: 18px 20px; position: relative; overflow: hidden; }
+  .mission::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 8px; background: var(--c); }
+  .mission .kick { font: 800 12.5px var(--mono); color: var(--c); letter-spacing: .06em; }
+  .mission h2 { margin: 2px 0 8px; font-size: 26px; letter-spacing: -0.03em; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .mission h2 .em { font-size: 30px; }
+  .tag { font-size: 12.5px; font-weight: 800; padding: 3px 10px; border-radius: 999px; border: 2px solid var(--line); color: var(--dim); background: var(--cream); }
+  .tag.move { border-color: #fdba74; color: #c2410c; background: #fff7ed; } .tag.done { border-color: var(--mint); color: #047857; background: #ecfdf5; }
+  .mission p { margin: 0 0 8px; font-size: 16px; } .mission .lv { display: none; } body.l1 .lv.l1, body.l2 .lv.l2, body.l3 .lv.l3 { display: block; }
+  .try { background: #fef3c7; border: 2px dashed var(--sun); border-radius: 14px; padding: 10px 14px; font-weight: 700; font-size: 15px; margin-top: 10px; }
+  .try::before { content: "💡 도전  "; color: #b45309; }
+  .mission .nav { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .mission .nav a { margin-left: auto; font-weight: 700; font-size: 14px; text-decoration: none; align-self: center; }
+  .code { overflow: hidden; }
+  .code .bar { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 2px solid var(--line); flex-wrap: wrap; }
+  .code .bar .file { font: 700 13.5px var(--mono); color: var(--dim); }
+  .code .bar .edited { font-size: 12.5px; font-weight: 800; color: #b45309; }
+  #editor { height: 320px; }
+  .kbd { font: 700 12px var(--mono); color: var(--mute); }
+
+  /* what the robot said */
+  .out { padding: 14px 16px; }
+  .talk { display: flex; gap: 12px; align-items: flex-start; }
+  .code .talk { padding: 12px 16px; border-bottom: 2px solid var(--line); background: var(--cream); }
+  .talk .face { width: 50px; flex: none; }
+  .bubble { flex: 1; position: relative; background: var(--paper); border: 2.5px solid var(--ink); border-radius: 18px; padding: 10px 14px; font-weight: 600; box-shadow: 3px 3px 0 var(--ink); min-height: 46px; }
+  .bubble::before { content: ""; position: absolute; left: -12px; top: 16px; border: 9px solid transparent; border-right-color: var(--ink); border-left: 0; }
+  .bubble.ok { background: #ecfdf5; } .bubble.bad { background: #fff1f2; } .bubble.warn { background: #fffbeb; }
+  .bubble b.err { color: var(--coral); }
+  #out { margin: 0; background: #1f2638; color: #e6edf3; border-radius: 14px; padding: 12px 14px; font: 14px/1.55 var(--mono); height: 200px; overflow: auto; white-space: pre-wrap; word-break: break-word; }
+  #out .dim { color: #8b949e; } #out .err { color: #fda4af; } #out .note { color: #93c5fd; }
+  .out .row { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 13.5px; color: var(--dim); }
+  .out .row label { display: flex; gap: 6px; align-items: center; font-weight: 700; cursor: pointer; }
+
+  dialog { border: 3px solid var(--ink); border-radius: 24px; box-shadow: 8px 8px 0 var(--ink); padding: 22px 24px; max-width: 460px; background: var(--cream); color: var(--ink); }
+  dialog::backdrop { background: #1f263866; }
+  dialog h3 { margin: 0 0 10px; font-size: 21px; } dialog ul { margin: 0 0 16px; padding-left: 0; list-style: none; display: grid; gap: 8px; font-weight: 600; }
+  dialog .row { display: flex; gap: 10px; justify-content: flex-end; }
+  #confetti { position: fixed; inset: 0; pointer-events: none; z-index: 100; }
+
+  @media (max-width: 1060px) {
+    main { grid-template-columns: 1fr; } .stage { position: relative; top: 0; }
+    .top .brand small, .top .hide-sm { display: none; }
+  }
+  @media (max-width: 560px) {
+    .brand { font-size: 0; gap: 0; } .top .in { gap: 6px; padding: 0 10px; }
+    .levels button { padding: 5px 8px; font-size: 12.5px; } .pill { padding: 4px 9px; font-size: 12.5px; }
+    .choices { grid-template-columns: 1fr; } .sliders { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body class="l1">
+<template id="robiFace">
+  <svg viewBox="0 0 64 64" aria-hidden="true"><line x1="32" y1="6" x2="32" y2="14" stroke="#1f2638" stroke-width="3"/><circle cx="32" cy="6" r="4.5" fill="#f59e0b"/><rect x="8" y="14" width="48" height="40" rx="16" fill="#3b82f6" stroke="#1f2638" stroke-width="3"/><rect x="15" y="22" width="34" height="22" rx="10" fill="#e0f2fe"/><circle cx="25" cy="33" r="4" fill="#1f2638"/><circle cx="39" cy="33" r="4" fill="#1f2638"/><path d="M27 39 q5 4 10 0" stroke="#1f2638" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>
+</template>
+
+<div class="top"><div class="in">
+  <a class="brand" href="./"><svg width="30" height="30" viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="14" width="44" height="38" rx="14" fill="#3b82f6"/><circle cx="25" cy="32" r="6" fill="#fff"/><circle cx="39" cy="32" r="6" fill="#fff"/><circle cx="32" cy="8" r="5" fill="#f59e0b"/></svg>로봇 탐험 교실 <small>· WebRobot</small></a>
+  <span class="pill status" id="status"><i></i><span id="statusText">로봇이 자는 중</span></span>
+  <span class="sp"></span>
+  <div class="levels" role="group" aria-label="학년 선택"><button data-l="1" class="on">🌱 초등</button><button data-l="2">🌿 중등</button><button data-l="3">🌳 고등</button></div>
+  <span class="pill" title="완료한 미션">⭐ <span id="stars">0</span>/10</span>
+  <a class="pill hide-sm" href="learn.html" target="_blank" rel="noopener">📘 탐험 가이드</a>
+  <a class="pill hide-sm" href="app.html" title="전체 기능의 WebRobot (파일, 터미널)">🛠 전문가 모드</a>
+</div></div>
+
+<nav class="map" aria-label="미션 지도"><div class="box">
+  <div class="title">🗺️ 미션 지도<small id="recNote">초등 추천 미션이 진하게 보여요</small></div>
+  <div class="nodes" id="nodes"></div>
+</div></nav>
+
+<main>
+  <section class="card stage">
+    <div class="head"><h3>🤖 로봇 무대</h3><span class="sp"></span><span class="pill" id="where">화면 속 로봇</span></div>
+    <div id="viewWrap">
+      <div id="view"></div>
+      <div id="tip">손끝 —</div>
+      <div id="viewTools">
+        <button class="chipbtn" id="clearTrail" title="손끝이 그린 선 지우기">🧽 선 지우기</button>
+        <button class="chipbtn" id="resetScene" title="상자를 처음 자리로">📦 상자</button>
+        <button class="chipbtn" id="resetCam" title="처음 시점으로">🎥 시점</button>
+      </div>
+      <div id="viewBanner" hidden></div>
+      <div class="wake" id="wake">
+        <div>
+          <svg class="robi-bob" width="90" height="104" viewBox="0 0 260 300" aria-hidden="true"><line x1="130" y1="22" x2="130" y2="52" stroke="#fff" stroke-width="6"/><circle cx="130" cy="20" r="13" fill="#f59e0b" stroke="#fff" stroke-width="5"/><rect x="50" y="50" width="160" height="120" rx="44" fill="#3b82f6" stroke="#fff" stroke-width="6"/><rect x="72" y="74" width="116" height="70" rx="32" fill="#e0f2fe"/><path id="eyeL" d="M95 110 q10 -10 20 0" stroke="#1f2638" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M145 110 q10 -10 20 0" stroke="#1f2638" stroke-width="7" fill="none" stroke-linecap="round"/><rect x="80" y="176" width="100" height="84" rx="26" fill="#60a5fa" stroke="#fff" stroke-width="6"/><rect x="96" y="258" width="24" height="22" rx="8" fill="#fff"/><rect x="140" y="258" width="24" height="22" rx="8" fill="#fff"/></svg>
+          <h2 id="wakeTitle">로봇을 깨워 볼까요? 💤</h2>
+          <p id="wakeText">어떤 로봇으로 탐험할지 골라 주세요.</p>
+          <div class="choices" id="choices">
+            <button class="choice main" data-src="sim"><span class="e">🖥️</span>화면 속 로봇<small>로봇이 없어도 OK!</small></button>
+            <button class="choice" data-src="serial"><span class="e">🔌</span>진짜 로봇 (USB)<small>선생님과 함께</small></button>
+          </div>
+          <ol class="steps" id="steps" hidden></ol>
+        </div>
+      </div>
+    </div>
+    <details class="hands" id="hands" open>
+      <summary>✋ 손으로 움직이기</summary>
+      <div class="note" id="handsNote">로봇이 쉬고 있을 때(힘이 꺼져 있을 때) 슬라이더로 팔을 움직일 수 있어요.</div>
+      <div class="sliders" id="sliders"></div>
+    </details>
+  </section>
+
+  <div class="side">
+    <section class="card mission" id="mission"></section>
+    <section class="card code">
+      <div class="bar">
+        <button class="btn go" id="run">▶ 실행</button>
+        <button class="btn stop" id="stop" disabled>■ 멈춤</button>
+        <button class="btn soft" id="reset" title="고친 코드를 버리고 처음 코드로">↺ 처음 코드로</button>
+        <span class="sp" style="flex:1"></span>
+        <span class="edited" id="edited" hidden>✏️ 고친 코드</span>
+        <span class="file" id="fileName"></span>
+        <span class="kbd">F5 실행</span>
+      </div>
+      <div class="talk"><div class="face robi-face"></div><div class="bubble" id="robi" aria-live="polite">안녕! 나는 로비야. 미션 지도에서 미션을 고르고 <b>▶ 실행</b>을 눌러 봐!</div></div>
+      <div id="editor"></div>
+    </section>
+    <section class="card out">
+      <h3 style="margin-bottom:8px">💬 로봇 프로그램이 한 말</h3>
+      <pre id="out"></pre>
+      <div class="row"><label><input type="checkbox" id="detail"> 🔧 자세히 보기 (리눅스 기록까지)</label><span class="sp" style="flex:1"></span><button class="btn soft" id="clearOut" style="font-size:13px;padding:5px 10px">지우기</button></div>
+    </section>
+  </div>
+</main>
+
+<dialog id="safety">
+  <h3>🦺 진짜 로봇이 움직여요!</h3>
+  <ul>
+    <li>🧹 팔이 닿는 곳에 물건과 사람이 없나요?</li>
+    <li>✋ 움직이는 동안 손을 넣지 않기!</li>
+    <li>⏹️ 멈추려면 <b>■ 멈춤</b> 버튼</li>
+    <li>🧑‍🏫 선생님이 옆에 계신가요?</li>
+  </ul>
+  <p style="margin:0 0 14px;font-size:14px;color:var(--dim)">안전을 위해 각 관절은 처음 자세에서 25°까지만, 절반 속도로 움직여요.</p>
+  <form method="dialog" class="row"><button class="btn soft" value="no">아니요</button><button class="btn go" value="yes" style="font-size:16px">네, 준비됐어요!</button></form>
+</dialog>
+<canvas id="confetti"></canvas>
+<script type="module" src="web/kids.mjs"></script>
+</body>
+</html>

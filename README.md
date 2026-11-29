@@ -26,7 +26,10 @@ SO-101 ─USB─▶ Chrome (Web Serial) ─▶ bridge (JS) ─▶ vsock ─▶ s
 
 **Try it: <https://ailab-kr.github.io/webrobot/>** in Chrome or Edge: the landing page, where the 3D arm follows the
 pointer. The app itself is [`app.html`](https://ailab-kr.github.io/webrobot/app.html); pick the simulator if no arm
-is plugged in.
+is plugged in. For K-12 students there is a student edition with its own interface,
+[`kids.html`](https://ailab-kr.github.io/webrobot/kids.html) (missions, big buttons, errors explained in plain
+words), and a hands-on guide, [`learn.html`](https://ailab-kr.github.io/webrobot/learn.html). Both pages share
+the engine in [`web/runtime.mjs`](web/runtime.mjs).
 
 ## Why
 

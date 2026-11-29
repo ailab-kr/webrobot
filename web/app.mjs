@@ -1,19 +1,12 @@
-// The browser page: boot Debian in unkernel, attach the SO-101 (Web Serial, or the simulator) as /dev/ttyACM0,
-// and run the student's Python files in the guest. Layout: the 3D arm on the left, a small IDE on the right
-// (file explorer, tabs, editor, terminal), a status bar at the bottom. The panels are resizable.
-import { createKernel, wispBackend, DEFAULT_WISP_SERVERS } from "../unkernel/web.mjs";
-import { SimSerialPort, SO101_JOINTS } from "../src/so101-sim.mjs";
-import { startSerialBridge, GUEST_SETUP } from "../src/bridge.mjs";
-import { FrameParser, INST, STS } from "../src/feetech.mjs";
+// The browser page (app.html): boot Debian in unkernel, attach the SO-101 (Web Serial, or the simulator) as
+// /dev/ttyACM0, and run the student's Python files in the guest. Layout: the 3D arm on the left, a small IDE on the
+// right (file explorer, tabs, editor, terminal), a status bar at the bottom. The panels are resizable.
+// The engine (boot, bridge, running programs) is runtime.mjs, shared with the student edition (kids.html).
+import { createRuntime, applyViewLine, stripAnsi, TRACE, toDeg, BOOT_STEPS } from "./runtime.mjs";
 import { LESSONS } from "./lessons.mjs";
-import { Workspace, LESSON_FILES, HELPERS } from "./workspace.mjs";
+import { Workspace, HELPERS } from "./workspace.mjs";
 
-// Paths relative to this module, so the page works from any directory (a dev server, GitHub Pages, a USB stick).
 const here = (p) => new URL(p, import.meta.url).href;
-const GUEST_FILES = ["so101_check.py", "wave.py", "lerobot_bus.py"];
-// The prebuilt image has Python, pyserial, socat, the Feetech SDK and LeRobot's motor modules installed: no
-// network, no first-run install. Without it the page falls back to plain Debian and installs over the network.
-const IMAGE = here("../distros/webrobot.erofs"), FALLBACK = here("../distros/debian.erofs");
 const params = new URLSearchParams(location.search);
 
 const $ = (id) => document.getElementById(id);
@@ -22,9 +15,6 @@ const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)
 
 // ---- terminal output ---------------------------------------------------------------------------------------
 const term = $("term");
-const stripAnsi = (s) => s.replace(/\x1b\[[0-9;?]*[ -\/]*[@-~]/g, "").replace(/\r(?!\n)/g, "");
-// a Python traceback line in one of the student's files: File "/home/user/ws/my/x.py", line 12
-const TRACE = /File "(?:[^"]*\/)?ws\/((?:lessons|my)\/[^"]+)", line (\d+)/;
 function print(text, color) {
   const atEnd = term.scrollTop + term.clientHeight >= term.scrollHeight - 4;
   const span = document.createElement("span");
@@ -48,20 +38,13 @@ $("clearTerm").onclick = () => { term.textContent = ""; };
 function state(text, kind = "") {
   const b = $("state"); b.textContent = text; b.className = `badge ${kind}`;
   $("ledLinux").className = `led ${kind}`;
-  $("sbLinux").textContent = vm ? `Linux: ${text}` : text;
+  $("sbLinux").textContent = rt?.vm ? `Linux: ${text}` : text;
 }
 
 // ---- boot progress: which stage, how long each took, and what the installer is doing right now -------------
 // The stages are real ones (the page's own steps and the "@@step" marks of the guest setup); nothing is estimated.
 // The time of the last complete boot on this browser is remembered, so the page can say what to expect.
-const STEPS = [
-  ["robot", "로봇 연결"],
-  ["boot", "Linux 부팅"],
-  ["apt-update", "패키지 목록 받기"],
-  ["apt-install", "Python · socat 설치"],
-  ["pip", "Feetech SDK 설치"],
-  ["bridge", "/dev/ttyACM0 연결"],
-];
+const STEPS = BOOT_STEPS;
 const progress = {
   t0: 0, at: {}, timer: null, current: null,
   el: (id) => document.querySelector(`#steps li[data-id="${id}"]`),
@@ -123,28 +106,22 @@ const progress = {
   },
 };
 
-// ---- arm model fed from the traffic tap -------------------------------------------------------------------
-const joints = new Map(SO101_JOINTS.map((n, k) => [k + 1, { name: n, pos: 2048 }]));
-const toDev = new FrameParser(), toGuest = new FrameParser();
-let pendingRead = null;   // { addr, len } of the last read the guest asked for
-function tap(dir, bytes) {
-  if (dir === "toDevice") {
-    for (const f of toDev.feed(bytes)) {
-      if (f.code === INST.SYNC_READ || f.code === INST.READ) pendingRead = { addr: f.params[0], len: f.params[1] };
-    }
-  } else {
-    for (const f of toGuest.feed(bytes)) {
-      if (pendingRead?.addr === STS.Present_Position[0] && f.params.length === 2 && joints.has(f.id)) {
-        joints.get(f.id).pos = f.params[0] | (f.params[1] << 8);
-      }
-    }
-  }
-}
+// ---- the engine ------------------------------------------------------------------------------------------------
+const rt = createRuntime({
+  print, say, state, progress,
+  busy(on) {
+    // while a program runs, ▶ and the command line are off and ■ is on; they come back when it ends
+    $("runFile").disabled = on; $("line").disabled = on || !rt.source; $("cmd").querySelector("button").disabled = on || !rt.source;
+    $("stopFile").disabled = !on;
+  },
+  connected() { $("welcome").hidden = true; },
+  stats(text) { $("stats").textContent = text; },
+});
+const joints = rt.joints;
 
 // ---- the 3D view and the joint table -------------------------------------------------------------------------
-// With the simulator the pose comes straight from its servos; with a real arm from the traffic tap above, i.e.
-// the positions the guest's program read. The view is loaded on its own, so a browser without WebGL still works.
-const toDeg = (steps) => ((steps - 2048) / 4096) * 360;
+// With the simulator the pose comes straight from its servos; with a real arm from what the guest's program read.
+// The view is loaded on its own, so a browser without WebGL still works.
 let view = null;
 import("./arm3d.mjs").then(({ createArm3D }) => { view = createArm3D($("view")); window.webrobotView = view; })
   .catch((e) => { $("viewFail").style.display = "flex"; console.error("3D view:", e); });
@@ -162,25 +139,17 @@ $("joints").innerHTML = [...joints].map(([id, j]) =>
   `<tr><td>${id}</td><td>${j.name}</td><td class="s"><input type="range" min="0" max="4095" value="2048" data-id="${id}" aria-label="${j.name}" disabled></td>` +
   `<td class="v" data-steps="${id}">2048</td><td class="v" data-deg="${id}">0.0°</td></tr>`).join("");
 const sliders = [...document.querySelectorAll("#joints input")];
-const simServo = (id) => port?.servos?.get(id);
 // Hand-guiding the simulator: with torque off a slider moves the joint, as a hand moves a real arm's.
-for (const s of sliders) {
-  s.oninput = () => {
-    const sv = simServo(Number(s.dataset.id));
-    if (!sv || sv.mem[STS.Torque_Enable[0]]) return;
-    sv.pos = Number(s.value);
-    sv.put("Present_Position", sv.pos); sv.put("Goal_Position", sv.pos);
-  };
-}
+for (const s of sliders) s.oninput = () => rt.moveByHand(Number(s.dataset.id), Number(s.value));
 function updateJoints() {
-  const deg = [];
-  for (const [id, j] of joints) {
-    const sv = simServo(id);
-    const steps = sv ? Math.round(sv.pos) : j.pos;
+  const deg = [], all = rt.jointSteps();
+  for (const [id] of joints) {
+    const sv = rt.simServo(id);
+    const steps = all[id - 1];
     deg.push(toDeg(steps));
     const s = sliders[id - 1];
     if (sv) {
-      const locked = !!sv.mem[STS.Torque_Enable[0]];
+      const locked = !rt.handFree(id);
       if (s.disabled !== locked) { s.disabled = locked; s.title = locked ? "토크가 켜져 있어 프로그램이 이 관절을 잡고 있습니다" : "드래그해서 관절을 움직이세요"; }
       if (document.activeElement !== s || locked) s.value = steps;
     }
@@ -276,7 +245,7 @@ function renderLessonCard() {
   if (!l) { card.hidden = true; return; }
   card.hidden = !store.get("webrobot.showCard", true);
   const k = LESSONS.indexOf(l), level = k < 3 ? "기초" : k < 6 ? "응용" : "심화";
-  const unavailable = l.needs === "lerobot" && vm && !hasLeRobot;
+  const unavailable = l.needs === "lerobot" && rt.vm && !rt.hasLeRobot;
   card.innerHTML = `<h3>${k + 1}. ${esc(l.title)} <span class="lv">${level}</span>${done.has(p) ? '<span class="lv" style="color:var(--ok);border-color:var(--ok)">완료 ✓</span>' : ""}</h3>` +
     `<p>${esc(l.goal)}</p>` +
     `<div class="tags">${l.tags.map((t) => `<span>${esc(t)}</span>`).join("")}${l.moves ? '<span class="moves">팔이 움직임</span>' : "<span>읽기만 함</span>"}</div>` +
@@ -375,101 +344,27 @@ $("resetFile").onclick = () => {
 $("helpBtn").onclick = () => $("helpDialog").showModal();
 
 // ---- running programs in the guest, streamed into the terminal ----------------------------------------------
-let vm = null, bridge = null, port = null, running = null, hasLeRobot = false, source = null, booting = null;
-// onLine(line): called for every complete line of output; return false to keep that line out of the terminal.
-async function run(cmd, { user, label, onLine } = {}) {
-  print(`$ ${label ?? cmd}\n`, "#8b949e");
-  const p = running = await vm.spawn("sh", ["-c", cmd], { pty: false, ...(user ? { user } : {}) });
-  const pump = async (s, color) => {
-    const r = s.getReader(), d = new TextDecoder();
-    let rest = "";
-    for (;;) {
-      const { value, done: end } = await r.read();
-      if (end) break;
-      const text = d.decode(value, { stream: true });
-      const lines = (rest + text).split("\n"); rest = lines.pop();
-      for (const line of lines) if (!onLine || onLine(stripAnsi(line)) !== false) print(line + "\n", color ?? (onLine ? "#6e7681" : undefined));
-    }
-    if (rest && (!onLine || onLine(stripAnsi(rest)) !== false)) print(rest + "\n", color ?? (onLine ? "#6e7681" : undefined));
-  };
-  await Promise.all([pump(p.stdout), pump(p.stderr, "#f0883e")]);
-  return (p.ended ?? p.exited)?.catch?.(() => null) ?? null;
-}
-
-// One program at a time: /dev/ttyACM0 is one serial line, and two programs on it read each other's replies.
-// While one runs, ▶ and the command line are off and ■ is on; they come back when it ends.
-let busy = false, stopped = false;
-async function runExclusive(cmd, opts) {
-  if (busy) return null;
-  busy = true; stopped = false;
-  for (const id of ["runFile", "line"]) $(id).disabled = true;
-  $("cmd").querySelector("button").disabled = true;
-  $("stopFile").disabled = false;
-  state("실행 중", "warn");
-  const t0 = performance.now();
-  try { return await run(cmd, opts); }
-  catch (e) { print(`\n${e.stack || e}\n`, "#f85149"); return null; }
-  finally {
-    running = null; busy = false;
-    $("stopFile").disabled = true;
-    $("runFile").disabled = false;
-    if (source) { $("line").disabled = false; $("cmd").querySelector("button").disabled = false; }
-    state("준비 완료", "ok");
-    lastRunSeconds = (performance.now() - t0) / 1000;
-  }
-}
-let lastRunSeconds = 0;
-const stop = () => { if (running) { stopped = true; try { running.kill("SIGINT"); } catch {} } };
+const stop = () => rt.stop();
 $("stopFile").onclick = stop;
 
 async function runFile() {
-  if (busy) return;
+  if (rt.busy) return;
   const p = ws.active;
   if (!p) return say("실행할 파일을 탐색기에서 여세요.");
-  if (!vm) { if (!(await boot())) return; }
-  if (source === "device") return say("기타 장치 모드에서는 레슨 대신 터미널에서 직접 실행하세요. 예: cd ~/ws/my && python3 파일.py");
-  const l = lessonOf(p), real = source === "serial";
-  if (l?.needs === "lerobot" && !hasLeRobot) return say("이 레슨은 WebRobot 이미지(LeRobot 포함)에서만 실행됩니다.");
+  if (!rt.vm) { if (!(await boot())) return; }
+  if (rt.source === "device") return say("기타 장치 모드에서는 레슨 대신 터미널에서 직접 실행하세요. 예: cd ~/ws/my && python3 파일.py");
+  const l = lessonOf(p), real = rt.source === "serial";
+  if (l?.needs === "lerobot" && !rt.hasLeRobot) return say("이 레슨은 WebRobot 이미지(LeRobot 포함)에서만 실행됩니다.");
   if (real && (l ? l.moves : true) && !confirm("실제 로봇팔이 움직일 수 있습니다. 각 관절은 시작 자세에서 최대 ±25°까지만, 절반 속도로 움직이고 끝나면 처음 자세로 돌아가 힘을 풉니다.\n\n팔 주변을 비웠나요?")) return;
   editor?.clearError();
   view?.clearTrail(); view?.clearCloud(); view?.setTargets([]); showBanner("");
   view?.setTrailMode("fade");                                              // each run draws its own path
-  const [dir, name] = p.split("/");
-  const sync = ws.syncScript();
-  // exec: python replaces the shell, so ■ 정지 (SIGINT) reaches it and `with Arm()` still parks the arm
-  let errAt = null;
-  const end = await runExclusive(`${sync} && cd ~/ws/${dir} && exec env PYTHONPATH=$HOME/ws/lessons WEBROBOT_REAL=${real ? 1 : 0} python3 -u ${name}`, {
-    label: `python3 ${p}${ws.edited(p) ? "   (수정한 코드)" : ""}`,
-    onLine: (line) => {
-      // so101.view(): "@@view clear | reset | trail rainbow|fade|off | cloud VOX X0 Y0 Z0 BASE64 | cloud off |
-      // targets x,y,z;x,y,z | target K idle|next|hit|miss | banner TITLE|BIG|SMALL" steers the 3D view; not shown in
-      // the terminal
-      const v = line.match(/^@@view (\w+)(?: (.*))?/);
-      if (v) {
-        const arg = (v[2] || "").trim();
-        if (v[1] === "clear") view?.clearTrail();
-        else if (v[1] === "reset") view?.resetScene();
-        else if (v[1] === "trail") view?.setTrailMode(arg);
-        else if (v[1] === "targets") view?.setTargets(arg ? arg.split(";").map((p) => p.split(",").map(Number)) : []);
-        else if (v[1] === "target") { const [k, state] = arg.split(" "); view?.markTarget(+k, state); }
-        else if (v[1] === "banner") showBanner(arg);
-        else if (v[1] === "cloud") {
-          const [vox, x0, y0, z0, data] = arg.split(" ");
-          if (!data) view?.clearCloud();
-          else {
-            const b = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-            view?.setCloud({ vox: +vox, origin: [+x0, +y0, +z0], voxels: b });
-          }
-        }
-        return false;
-      }
-      const m = line.match(TRACE); if (m && ws.exists(m[1])) errAt = { path: m[1], line: Number(m[2]) };
-      return true;
-    },
+  // so101.view() lines steer the 3D view and are not shown in the terminal
+  const { ok, code, stopped, errAt } = await rt.runFile(ws, p, {
+    real, label: `python3 ${p}${ws.edited(p) ? "   (수정한 코드)" : ""}`,
+    onView: (line) => applyViewLine(line, view, showBanner),
   });
-  ws.markSynced();
-  const code = end?.type === "exit" ? end.code : null;
-  const ok = code === 0;
+  const lastRunSeconds = rt.lastRunSeconds;
   $("sbRun").innerHTML = `${ok ? "✓" : stopped ? "■" : "✕"} ${esc(p.split("/")[1])} · ${stopped ? "정지함" : ok ? "성공" : `오류 (종료 코드 ${code ?? "?"})`} · ${lastRunSeconds.toFixed(1)}초`;
   $("sbRun").style.color = ok ? "var(--ok)" : stopped ? "var(--dim)" : "var(--bad)";
   if (ok && l) { done.add(p); store.set("webrobot.done", [...done]); renderExplorer(); renderLessonCard(); }
@@ -493,7 +388,7 @@ $("cmd").onsubmit = async (e) => {
   $("line").value = "";
   if (history.at(-1) !== c) { history.push(c); store.set("webrobot.history", history.slice(-100)); }
   hpos = history.length;
-  await runExclusive(`${ws.syncScript()} && cd ~/ws && ${c}`, { label: c });
+  await rt.runExclusive(`${ws.syncScript()} && cd ~/ws && ${c}`, { label: c });
   ws.markSynced();
   $("line").focus();
 };
@@ -513,108 +408,26 @@ $("source").onchange = () => {
 };
 $("source").onchange();
 
-// "serial": an SO-101 (Feetech bus at 1 Mbps). "device": any USB serial device (Arduino, ESP32, a drone's flight
-// controller...) at the chosen speed: the bridge only carries bytes, so it is /dev/ttyACM0 in Linux all the same.
-async function openRobot(src) {
-  if (src === "serial" || src === "device") {
-    if (!("serial" in navigator)) throw new Error("이 브라우저에는 Web Serial이 없습니다(Chrome·Edge 필요, HTTPS 또는 localhost 주소).");
-    const p = await navigator.serial.requestPort();
-    await p.open({ baudRate: src === "serial" ? 1_000_000 : Number($("baud").value), bufferSize: 4096 });
-    return p;
-  }
-  const p = new SimSerialPort({ latencyMs: 1 });
-  await p.open();
-  return p;
-}
-
-function boot() { return (booting ??= doBoot().finally(() => { if (!vm) booting = null; })); }
-async function doBoot() {
+// Connect the device and boot Linux (runtime.mjs); the page's part is the buttons and what they say.
+async function boot() {
+  if (rt.vm) return true;
+  if (rt.booting) return rt.booting;
   $("boot").disabled = true; $("source").disabled = true; $("welcomeStart").disabled = true;
   $("runFile").disabled = true; $("runFile").textContent = "⏳ 준비 중";      // ▶ waits for the boot it started
-  let installed = false;
-  try {
-    const src = $("source").value;
-    state("로봇 연결 중", "warn");
-    port = await openRobot(src);           // Web Serial asks for the device here, on the click (no await before it)
-    $("welcome").hidden = true;
-    progress.begin(); progress.start("robot");
-    say(`장치: ${{ serial: "SO-101 (Web Serial)", device: `USB 시리얼 장치 ${$("baud").value} bps`, sim: "시뮬레이터 SO-101" }[src]} (USB ${JSON.stringify(port.getInfo?.() ?? {})})`);
-
-    state("Linux 부팅 중", "warn"); progress.start("boot");
-    const fetchAll = async (dir, names) => Object.fromEntries(await Promise.all(names.map(async (f) =>
-      [f, await (await fetch(here(`../guest/${dir}${f}`))).text()])));
-    const files = { ...(await fetchAll("", GUEST_FILES)), lessons: await fetchAll("lessons/", LESSON_FILES) };
-    const prebuilt = !params.has("debian") && (await fetch(IMAGE, { method: "HEAD" }).then((r) => r.ok, () => false));
-    const useNet = !prebuilt || params.has("net");   // ?net: the guest gets the network (pip, apt) via a Wisp proxy
-    progress.prebuilt(prebuilt);
-    progress.activity(prebuilt ? "WebRobot 이미지(Debian + Python + LeRobot)를 읽고 커널을 시작합니다" : "Debian 이미지를 읽고 커널을 시작합니다");
-    const t0 = performance.now();
-    const kernel = await createKernel({
-      distro: prebuilt ? IMAGE : FALLBACK,
-      ...(useNet ? { net: wispBackend(params.get("wisp") ? [params.get("wisp")] : DEFAULT_WISP_SERVERS) } : {}),
-      disks: [{ kind: "data", template: "bundled" }],   // persistent (IndexedDB): the user's files and installs stay
-      mounts: { "/work": files },
-      memoryMiB: 1024,
-      // the browser's WebGPU as a Vulkan device in the guest (lesson 10); nothing loads until a Vulkan program starts
-      ...(navigator.gpu ? { vk: true } : {}),
-    });
-    say(`${prebuilt ? "WebRobot 이미지(Debian 13 + Python + LeRobot)" : "Debian"} 부팅 ${Math.round(performance.now() - t0)} ms` +
-      (useNet ? " · 네트워크 켜짐" : " · 네트워크 없음(필요 없음)") +
-      (navigator.gpu ? " · WebGPU 있음 (리눅스에서 Vulkan GPU로 보임)" : " · 이 브라우저는 WebGPU 없음"));
-    vm = kernel;
-
-    state(prebuilt ? "패키지 확인 중" : "패키지 준비 중", "warn");
-    if (!prebuilt) say("기본 Debian: python3, pyserial, socat, feetech-servo-sdk를 설치합니다 (첫 실행만 1~2분)");
-    // The setup marks its stages with "@@step <name>" lines; everything else it prints is shown as the current
-    // activity and, dimmed, in the terminal.
-    await run(GUEST_SETUP, {
-      user: "root",
-      label: prebuilt ? "check: python3, pyserial, socat, Feetech SDK" : "sudo sh guest-setup (apt: python3 python3-serial socat; pip: feetech-servo-sdk)",
-      onLine: (line) => {
-        const m = line.match(/^@@step (\S+)/);
-        if (!m) { progress.activity(line); return true; }
-        if (m[1] === "installed") {
-          progress.finish();
-          for (const id of ["apt-update", "apt-install", "pip"]) progress.skip(id, prebuilt ? "이미지에 들어 있음" : "설치돼 있음");
-        } else if (m[1] === "configure") {
-          progress.finish();
-        } else {
-          installed = true; progress.start(m[1]);
-        }
-        return false;                         // marks are not shown in the terminal
-      },
-    });
-
-    state("브리지 연결 중", "warn"); progress.start("bridge");
-    progress.activity("리눅스 안에 /dev/ttyACM0를 만들고 로봇과 잇습니다");
-    bridge = await startSerialBridge(vm, port, { log: (m) => say(m), onTraffic: tap });
-    setInterval(() => {
-      const s = bridge.stats, sim = port.stats;
-      $("stats").textContent = `bridge  to device ${s.toDevice} B   to guest ${s.toGuest} B   connections ${s.connections}` +
-        (sim ? `   simulator packets ${sim.packets}` : "");
-    }, 500);
-
-    progress.end(true, installed);
-    source = src; hasLeRobot = prebuilt;
-    state("준비 완료", "ok");
+  const src = $("source").value;
+  const ok = await rt.boot(src, { baud: $("baud").value });
+  if (ok) {
     $("boot").textContent = "✓ 연결됨";
     $("line").disabled = false; $("cmd").querySelector("button").disabled = false;
     $("source3d").textContent = { sim: "시뮬레이터", serial: "실제 SO-101", device: "기타 장치" }[src];
     renderLessonCard();
     if (src === "device") say("기타 장치: /dev/ttyACM0 를 Python(pyserial)이나 리눅스 명령으로 쓰세요. 예: python3 -c \"import serial; s=serial.Serial('/dev/ttyACM0'); print(s.readline())\"");
     else say("준비 완료. 왼쪽 탐색기에서 레슨을 고르고 ▶ 실행(F5)을 누르세요. 코드를 고쳐서 다시 실행해도 됩니다.");
-    window.h3 = { vm, bridge, port };          // for the console and automated tests
-    return true;
-  } catch (e) {
-    if (!$("progress").hidden) progress.end(false);
-    state("오류", "bad"); print(`\n${e.stack || e}\n`, "#f85149");
-    if (/No port selected|requestPort/.test(String(e))) say("장치를 고르지 않았습니다. 시뮬레이터로 시작하거나 다시 시도하세요.");
+  } else {
     $("boot").disabled = false; $("source").disabled = false; $("welcomeStart").disabled = false;
-    vm = null;
-    return false;
-  } finally {
-    $("runFile").disabled = false; $("runFile").textContent = "▶ 실행";
   }
+  $("runFile").disabled = false; $("runFile").textContent = "▶ 실행";
+  return ok;
 }
 $("boot").onclick = () => boot();
 $("welcomeStart").onclick = () => boot();

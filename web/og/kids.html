@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>og: kids</title>
+<!-- The social preview card for the student edition (kids.html), 1200 x 630. tools/og.mjs renders it to og/kids.png. -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1200px; height: 630px; overflow: hidden; }
+  body { font-family: "Pretendard Variable", Pretendard, "Noto Sans CJK KR", "Noto Sans KR", sans-serif; color: #1f2638; letter-spacing: -0.02em; position: relative;
+    background: radial-gradient(#e9dcc6 1.6px, transparent 1.6px) 0 0 / 30px 30px, #fff7ec; }
+  .frame { position: absolute; inset: 26px; border: 4px solid #1f2638; border-radius: 34px; box-shadow: 10px 10px 0 #1f2638; background: #fffaf2; }
+  .copy { position: absolute; left: 76px; top: 66px; width: 560px; }
+  .kicker { display: inline-flex; background: #1f2638; color: #fde68a; font-weight: 800; font-size: 22px; padding: 8px 18px; border-radius: 999px; }
+  h1 { font-size: 84px; line-height: 1.08; font-weight: 900; letter-spacing: -0.045em; margin-top: 24px; }
+  h1 .hl { background: linear-gradient(transparent 60%, #fde68a 60%); }
+  p { margin-top: 20px; font-size: 27px; color: #5b6478; font-weight: 600; line-height: 1.45; }
+  .run { position: absolute; left: 76px; bottom: 74px; display: flex; gap: 14px; align-items: center; }
+  .btn { font-size: 30px; font-weight: 900; color: #fff; background: #10b981; border-radius: 20px; padding: 14px 30px; box-shadow: 0 7px 0 #047857; }
+  .btn.stop { background: #f43f5e; box-shadow: 0 7px 0 #be123c; font-size: 24px; padding: 12px 22px; }
+  .stars { font-size: 26px; font-weight: 900; background: #fff; border: 3px solid #1f2638; border-radius: 999px; padding: 8px 18px; color: #b45309; }
+  /* a small picture of the app: the robot stage and Robi */
+  .app { position: absolute; right: 70px; top: 70px; width: 470px; height: 470px; border: 4px solid #1f2638; border-radius: 28px; background: #0b1220; overflow: hidden; box-shadow: 8px 8px 0 #1f2638; }
+  .app .bar { height: 54px; background: #fffaf2; border-bottom: 4px solid #1f2638; display: flex; align-items: center; gap: 10px; padding: 0 16px; }
+  .app .bar b { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--c); display: grid; place-items: center; font-size: 15px; font-weight: 900; color: var(--c); background: #fff; }
+  .app .bar b.on { background: var(--c); color: #fff; }
+  .app svg { position: absolute; left: 0; top: 54px; }
+  .bubble { position: absolute; right: 40px; bottom: 52px; background: #fff; border: 3.5px solid #1f2638; border-radius: 22px; padding: 12px 18px; font-size: 22px; font-weight: 800; box-shadow: 4px 4px 0 #1f2638; }
+</style>
+</head>
+<body>
+<div class="frame"></div>
+<div class="copy">
+  <span class="kicker">WebRobot · 초·중·고 학생용</span>
+  <h1>로봇<br><span class="hl">탐험 교실</span></h1>
+  <p>미션을 고르고 실행 버튼을 누르면<br>로봇팔이 내 코드대로 움직여요</p>
+</div>
+<div class="run"><span class="btn">▶ 실행</span><span class="btn stop">■ 멈춤</span><span class="stars">★ 5 / 10</span></div>
+<div class="app">
+  <div class="bar">
+    <b style="--c:#06b6d4">1</b><b style="--c:#3b82f6">2</b><b style="--c:#10b981">3</b><b style="--c:#f59e0b">4</b><b class="on" style="--c:#f43f5e">5</b><b style="--c:#f97316">6</b><b style="--c:#8b5cf6">7</b><b style="--c:#eab308">9</b>
+  </div>
+  <svg width="462" height="408" viewBox="0 0 462 408">
+    <defs><radialGradient id="bg" cx="50%" cy="30%"><stop offset="0" stop-color="#1e3a6b"/><stop offset="1" stop-color="#0b1220"/></radialGradient>
+      <linearGradient id="w" x1="0" x2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d9d5cc"/></linearGradient></defs>
+    <rect width="462" height="408" fill="url(#bg)"/>
+    <ellipse cx="200" cy="330" rx="170" ry="34" fill="#ffffff10" stroke="#4f8cff55" stroke-width="2"/>
+    <!-- the heart the tip drew -->
+    <path d="M330 150 C 330 120, 290 112, 285 140 C 280 112, 240 120, 240 150 C 240 180, 285 200, 285 220 C 285 200, 330 180, 330 150 Z" fill="none" stroke="#7ee8ff" stroke-width="5" stroke-linejoin="round"/>
+    <rect x="110" y="300" width="160" height="20" rx="8" fill="url(#w)"/>
+    <rect x="138" y="250" width="100" height="54" rx="14" fill="url(#w)"/><rect x="130" y="242" width="116" height="13" rx="6" fill="#b8bec8"/>
+    <rect x="155" y="182" width="66" height="66" rx="12" fill="url(#w)"/>
+    <rect x="157" y="156" width="62" height="46" rx="9" fill="#1b1e24"/><circle cx="188" cy="179" r="12" fill="#c6cad1"/>
+    <line x1="188" y1="179" x2="226" y2="66" stroke="url(#w)" stroke-width="34" stroke-linecap="round"/>
+    <rect x="200" y="44" width="54" height="44" rx="9" fill="#1b1e24"/><circle cx="227" cy="66" r="11" fill="#c6cad1"/>
+    <line x1="227" y1="66" x2="300" y2="140" stroke="url(#w)" stroke-width="28" stroke-linecap="round"/>
+    <rect x="280" y="122" width="42" height="38" rx="8" fill="#1b1e24"/>
+    <path d="M300 150 L 286 196 L 278 192 L 292 148 Z" fill="url(#w)"/><circle cx="285" cy="205" r="7" fill="#bff3ff"/>
+    <rect x="356" y="262" width="34" height="34" rx="5" fill="#f0883e"/>
+    <!-- Robi -->
+    <g transform="translate(26 196) scale(.42)">
+      <line x1="130" y1="22" x2="130" y2="52" stroke="#fff" stroke-width="6"/><circle cx="130" cy="20" r="13" fill="#f59e0b" stroke="#1f2638" stroke-width="5"/>
+      <rect x="50" y="50" width="160" height="120" rx="44" fill="#3b82f6" stroke="#1f2638" stroke-width="6"/><rect x="72" y="74" width="116" height="70" rx="32" fill="#e0f2fe"/>
+      <ellipse cx="105" cy="108" rx="11" ry="14" fill="#1f2638"/><ellipse cx="155" cy="108" rx="11" ry="14" fill="#1f2638"/>
+      <path d="M112 128 q18 14 36 0" stroke="#1f2638" stroke-width="5" fill="none" stroke-linecap="round"/>
+      <rect x="80" y="176" width="100" height="84" rx="26" fill="#60a5fa" stroke="#1f2638" stroke-width="6"/>
+    </g>
+  </svg>
+  <div class="bubble">미션 성공! ★</div>
+</div>
+</body>
+</html>
