@@ -33,7 +33,7 @@ $("url").value = params.get("server") || saved || "ws://localhost:8765";
 $("howto").textContent = [
   "# 서버 한 번 설치 (Linux, Python 3.12+; 자세한 것: sim/genesis/README.md)",
   "sh sim/genesis/setup.sh            # venv + genesis-world + SO-101 모델",
-  "# 실행 (GPU: --backend gpu, AMD/Intel: --backend vulkan)",
+  "# 실행 (GPU: --backend cuda(NVIDIA) · amdgpu(AMD ROCm) · metal(Apple))",
   "sh sim/genesis/run.sh              # ws://localhost:8765",
 ].join("\n");
 

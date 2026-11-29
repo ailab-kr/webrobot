@@ -6,7 +6,11 @@ torque on or off) and gets back what physics did (present positions, the pose of
 Python program a student runs against the simulator or a real arm runs here unchanged, and meets gravity, contact,
 friction and a gripper that must really hold the cube.
 
-    python server.py --urdf PATH/so101_new_calib.urdf [--backend cpu|gpu|vulkan|metal] [--port 8765]
+    python server.py --urdf PATH/so101_new_calib.urdf [--backend cpu|gpu|cuda|amdgpu|metal] [--port 8765]
+
+Genesis 1.5's backends are cpu, cuda (NVIDIA), amdgpu (AMD ROCm, experimental, needs a ROCm build of PyTorch) and
+metal (Apple); gpu picks the first available. It has no Vulkan backend, and its kernels need zero-copy with PyTorch,
+which Quadrants does not offer on Vulkan.
 
 WebSocket ws://HOST:PORT/ (JSON):
   server -> {"type":"hello", backend, dt, joints, links: {name: [{mesh, xyz, rpy}]}, cube: {size}}
@@ -74,8 +78,7 @@ def urdf_visuals(path):
 
 class World:
     def __init__(self, urdf, backend, dt=0.01):
-        gs.init(backend={"cpu": gs.cpu, "gpu": gs.gpu, "vulkan": getattr(gs, "vulkan", gs.gpu), "metal": getattr(gs, "metal", gs.gpu)}[backend],
-                logging_level="warning")
+        gs.init(backend=getattr(gs, backend), logging_level="warning")
         self.dt = dt
         self.scene = gs.Scene(show_viewer=False, sim_options=gs.options.SimOptions(dt=dt, substeps=4),
                               rigid_options=gs.options.RigidOptions(enable_collision=True))
@@ -136,7 +139,7 @@ class World:
 async def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--urdf", required=True)
-    ap.add_argument("--backend", default="cpu", choices=["cpu", "gpu", "vulkan", "metal"])
+    ap.add_argument("--backend", default="cpu", choices=["cpu", "gpu", "cuda", "amdgpu", "metal"])
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--hz", type=float, default=30, help="state messages per second")
