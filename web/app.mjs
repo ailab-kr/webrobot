@@ -113,6 +113,7 @@ const rt = createRuntime({
     // while a program runs, ▶ and the command line are off and ■ is on; they come back when it ends
     $("runFile").disabled = on; $("line").disabled = on || !rt.source; $("cmd").querySelector("button").disabled = on || !rt.source;
     $("stopFile").disabled = !on;
+    $("leaderBtn").disabled = on;                 // the arms cannot change places under a running program
   },
   connected() { $("welcome").hidden = true; },
   stats(text) { $("stats").textContent = text; },
