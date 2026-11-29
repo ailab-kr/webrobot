@@ -3,4 +3,4 @@ work/
 dist/
 __pycache__/
 sim/genesis/.venv/
-sim/genesis/SO-ARM100/
+sim/genesis/SO-ARM100
