@@ -117,8 +117,8 @@ const rt = createRuntime({
 });
 
 async function wake(src) {
+  if (rt.booting) return rt.booting;          // first: rt.vm is set halfway through a boot
   if (rt.vm) return true;
-  if (rt.booting) return rt.booting;
   if (src !== "sim" && !("serial" in navigator)) {
     robi("이 브라우저에서는 진짜 로봇을 연결할 수 없어요 😢 <b>크롬</b>이나 <b>엣지</b>에서 열어 주세요. 화면 속 로봇은 바로 쓸 수 있어요!", "warn");
     return false;
@@ -251,7 +251,7 @@ async function askSafety() {
 }
 async function run() {
   if (rt.busy) return;
-  if (!rt.vm) { if (!(await wake("sim"))) return; }
+  if (!(await wake(rt.source ?? "sim"))) return;
   const l = LESSONS[cur], p = pathOf(cur), real = rt.source === "serial";
   if (l.needs === "lerobot" && !rt.hasLeRobot) return robi("이 미션은 WebRobot 이미지에서만 할 수 있어. 다른 미션을 골라 줘!", "warn");
   if (real && l.moves && !(await askSafety())) return robi("좋아, 준비되면 다시 눌러 줘! 안전이 먼저야 🦺", "warn");

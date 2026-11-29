@@ -351,7 +351,7 @@ async function runFile() {
   if (rt.busy) return;
   const p = ws.active;
   if (!p) return say("실행할 파일을 탐색기에서 여세요.");
-  if (!rt.vm) { if (!(await boot())) return; }
+  if (!(await boot())) return;
   if (rt.source === "device") return say("기타 장치 모드에서는 레슨 대신 터미널에서 직접 실행하세요. 예: cd ~/ws/my && python3 파일.py");
   const l = lessonOf(p), real = rt.source === "serial";
   if (l?.needs === "lerobot" && !rt.hasLeRobot) return say("이 레슨은 WebRobot 이미지(LeRobot 포함)에서만 실행됩니다.");
@@ -410,8 +410,8 @@ $("source").onchange();
 
 // Connect the device and boot Linux (runtime.mjs); the page's part is the buttons and what they say.
 async function boot() {
+  if (rt.booting) return rt.booting;          // first: rt.vm is set halfway through a boot
   if (rt.vm) return true;
-  if (rt.booting) return rt.booting;
   $("boot").disabled = true; $("source").disabled = true; $("welcomeStart").disabled = true;
   $("runFile").disabled = true; $("runFile").textContent = "⏳ 준비 중";      // ▶ waits for the boot it started
   const src = $("source").value;

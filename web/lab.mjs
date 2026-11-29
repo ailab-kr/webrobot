@@ -66,8 +66,8 @@ setInterval(() => {
 
 // connect to the server, then boot Linux with the physics port as the robot
 async function start() {
+  if (rt.booting) return rt.booting;          // first: rt.vm is set halfway through a boot
   if (rt.vm) return true;
-  if (rt.booting) return rt.booting;
   const url = $("url").value.trim();
   $("go").disabled = true; $("url").disabled = true;
   await viewReady;
@@ -113,7 +113,7 @@ openSelected();
 
 async function run() {
   if (rt.busy) return;
-  if (!rt.vm && !(await start())) return;
+  if (!(await start())) return;
   const p = $("file").value;
   editor?.clearError(); view?.clearTrail(); view?.setTargets([]); banner("");
   const r = await rt.runFile(ws, p, { onView: (line) => applyViewLine(line, { ...view, resetScene: () => rt.port.reset(), clearCloud() {}, setCloud() {} }, banner) });
