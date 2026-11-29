@@ -52,7 +52,7 @@ shows the arm, the gripper tip's path, and a cube to pick up.
 | 7 | Teach and replay | demonstrations as data: how LeRobot collects datasets for imitation learning |
 | 8 | LeRobot | the same arm through LeRobot's `SerialMotorsBus` |
 | 9 | The robot show | all of it in five acts: keyframes, a dance from sine waves, a rainbow spiral and flower drawn with IK, a cube trick, a bow. `view()` steers the 3D view from Python |
-| 10 | Compute on the GPU | where the tip can reach: 12.6 million poses through forward kinematics, in plain Python, numpy and a GLSL shader on the GPU; the result as a 3D point cloud |
+| 10 | The GPU brain | balls light up and the arm touches them. With no IK formula, it tries all 12.6 million poses for each ball (forward kinematics) and takes the closest: a 15 s round with a numpy brain, then one with a GLSL shader on the GPU. The 3D view shows the balls and the score |
 
 The lessons share [`so101.py`](guest/lessons/so101.py): degrees instead of servo steps, smooth moves, and `ik()`
 / `fk()` with the same geometry the 3D view is drawn with. With the simulator and torque off, the joint sliders
@@ -69,17 +69,18 @@ ordinary Linux GPU tools work in the tab. The image has the Vulkan loader, `glsl
 storage buffers. [`gpu.py`](guest/lessons/gpu.py) wraps it for Python: GLSL source and numpy arrays in, numpy arrays
 out. Nothing GPU-related loads until a Vulkan program starts.
 
-Lesson 10's 12.6 million poses, measured:
+Lesson 10, measured: the time to search 12.6 million poses for one ball, and the balls touched in a 15 s round
+(each touch also takes a 0.6 s move):
 
-| Browser, GPU | plain Python (estimated) | numpy | GPU, whole call | of it, the shader |
-|---|---|---|---|---|
-| Chrome 158 on Windows, AMD Radeon 780M (integrated) | 291 s | 5.8 s | 0.07–0.11 s | 13 ms |
-| headless Chromium, SwiftShader (WebGPU on the CPU) | 288 s | 5.8 s | 0.15 s | 85 ms |
+| Browser, GPU | plain Python (estimated) | numpy | GPU, whole call | of it, the shader | balls: numpy vs GPU |
+|---|---|---|---|---|---|
+| Chrome 158 on Windows, AMD Radeon 780M (integrated) | 257 s | 4.1 s | 0.05 s | 10 ms | 4 vs 23 |
+| headless Chromium, SwiftShader (WebGPU on the CPU) | 268 s | 6.7 s | 0.9 s | 590 ms | 2–3 vs 11–12 |
 
-The shader's voxel counts agree with numpy's (99.98–100% of the voxels; the rest are poses on a voxel boundary,
-where float precision differs). Compiling the shader takes about 1.4 s the first time and is cached after that. The
-GPU's whole call is mostly starting `gpu_run` in the emulated Linux; the shader itself is a small part. Without
-WebGPU the lesson says so and uses numpy only.
+The GPU finds the same closest poses as numpy. Each GPU thread takes one (shoulder pan, shoulder lift) pair and
+loops over the rest, so there is no barrier or atomic to wait on. Compiling the shader takes about 1.4 s the first
+time, before the clock starts, and is cached after that. The GPU's whole call is mostly starting `gpu_run` in the
+emulated Linux. Without WebGPU the lesson says so and plays the numpy round only.
 
 ## What works (2026-11-28)
 
@@ -94,7 +95,7 @@ WebGPU the lesson says so and uses numpy only.
 | Served like a static host (no COOP/COEP headers, as on GitHub Pages) | `NO_COI=1 npm run test:web` | all of the above passes |
 | The eight lessons against the simulator; `ik()` and `fk()` agree | `npm run test:lessons` | all run to the end; worst IK/FK error 1e-14 cm |
 | The page's 3D view and lessons (headless Chromium) | `npm run test:web` | edited code runs; a double click runs once; sliders move the arm; the heart is drawn; the cube lands on the pad; ■ Stop parks the arm and releases torque |
-| The GPU from Linux: WebGPU as Vulkan (2026-11-29) | `npm run test:web` (SwiftShader); Chrome on Windows with an AMD Radeon 780M | `vulkaninfo` shows `kwvk (WebGPU)`; lesson 10's shader matches numpy and is 40–80× faster than it |
+| The GPU from Linux: WebGPU as Vulkan (2026-11-29) | `npm run test:web` (SwiftShader); Chrome on Windows with an AMD Radeon 780M | `vulkaninfo` shows `kwvk (WebGPU)`; lesson 10's shader finds the same poses as numpy, about 80× faster on the AMD GPU |
 | The image's file owners and modes (2026-11-29) | `test/image.e2e.mjs` | `sudo` works for the user (the earlier image, unpacked on a Windows drive, had lost them) |
 
 Raw round trip through the bridge: a ping takes 1.5 ms at the median and 3.2 ms at p99. A 6-servo sync read takes

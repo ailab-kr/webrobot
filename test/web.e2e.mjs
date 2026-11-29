@@ -33,7 +33,7 @@ const open = (path) => page.click(`#files .file[data-path="${path}"]`);
 const runCount = async (path) => ((await term()).match(new RegExp(`\\$ python3 ${path.replace(/[./]/g, "\\$&")}`, "g")) || []).length;
 const setCode = (text) => page.evaluate((t) => { const v = window.webrobotEditor.view; v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: t } }); }, text);
 const sim = () => page.evaluate(() => [...window.h3.port.servos.values()].map((s) => ({ pos: Math.round(s.pos), torque: s.mem[40] })));
-const L = (n) => ({ 1: "01_hello_servo.py", 4: "04_hello_wave.py", 5: "05_draw_shape.py", 6: "06_pick_and_place.py", 8: "08_lerobot.py" })[n];
+const L = (n) => ({ 1: "01_hello_servo.py", 4: "04_hello_wave.py", 5: "05_draw_shape.py", 6: "06_pick_and_place.py", 8: "08_lerobot.py", 10: "10_gpu_brain.py" })[n];
 
 try {
   await page.goto(BASE);
@@ -151,18 +151,26 @@ try {
     expect(lr && lr[1] === lr[2], "lesson 8: LeRobot SerialMotorsBus reads all six motors");
   } else log("no prebuilt image: lesson 8 skipped");
 
-  // lesson 10: the GPU. Chromium's WebGPU (SwiftShader here) is a Vulkan device in the guest; the shader's voxel
-  // count matches numpy's, and the reachable space shows as a point cloud
+  // lesson 10: the GPU. Chromium's WebGPU (SwiftShader here) is a Vulkan device in the guest. Two timed rounds of
+  // touching balls: the numpy brain, then the GPU brain, which finds the same poses and touches more balls
   if (/WebRobot 이미지/.test(await term())) {
-    await open("lessons/10_gpu_workspace.py"); await page.click("#runFile"); await idle();
+    await open(`lessons/${L(10)}`); await page.click("#runFile");
+    await page.waitForFunction(() => /GPU 뇌/.test(document.querySelector("#viewBanner")?.textContent || ""), null, { timeout: 120000 }).catch(() => {});
+    await page.waitForTimeout(4000);
+    await page.screenshot({ path: "work/web-e2e-gpu.png" });             // mid GPU round: balls, banner
+    await idle();
     t = await term();
-    const cloud = await page.evaluate(() => window.webrobotView.state.cloud);
-    log(`10: ${t.match(/장치: kwvk.*/)?.[0]} · ${t.match(/GPU는 .*/)?.[0]} · cloud ${cloud} points`);
+    const st = await page.evaluate(() => window.webrobotView.state.targets);
+    const banner = await page.textContent("#viewBanner");
+    log(`10: ${t.match(/GPU: kwvk.*/)?.[0]} · ${t.match(/numpy +\d+개/)?.[0]} · ${t.match(/GPU +\d+개/)?.[0]} · banner "${banner}"`);
     const gpuOk = /GPU_OK/.test(t) && /kwvk \(WebGPU\)/.test(t);
-    expect(gpuOk, "lesson 10: a shader runs on the browser's WebGPU and agrees with numpy");
-    if (!gpuOk) console.log(t.slice(t.lastIndexOf("python3 lessons/10")).split("\n").filter((l) => !l.includes("│")).join("\n").slice(0, 3000));
-    expect(cloud > 1000 && !/@@view/.test(t), `lesson 10: the reachable space is drawn as a cut-away point cloud (${cloud} voxels)`);
-    await page.screenshot({ path: "work/web-e2e-gpu.png" });
+    expect(gpuOk, "lesson 10: the shader runs on the browser's WebGPU and finds the same poses as numpy");
+    if (!gpuOk) console.log(t.slice(t.lastIndexOf("python3 lessons/10")).slice(0, 3000));
+    const n = (re) => Number(t.match(re)?.[1] ?? -1);
+    const npN = n(/numpy +(\d+)개/), gpuN = n(/GPU +(\d+)개/);
+    expect(gpuN > npN && npN >= 1, `lesson 10: the GPU brain touches more balls than the numpy brain (${gpuN} vs ${npN})`);
+    expect(st.filter((s) => s === "hit").length === gpuN && new RegExp(`${npN}개 +vs +⚡ ${gpuN}개`).test(banner) && !/@@view/.test(t),
+      `lesson 10: the 3D view shows the balls (${st.length}) and the score banner`);
   }
   await open(`lessons/${L(6)}`);
   await page.screenshot({ path: "work/web-e2e.png" });
