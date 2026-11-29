@@ -145,8 +145,9 @@ function renderMenu() {
 }
 
 function showRunning(on) {
-  $("menu").hidden = on; $("running").hidden = !on;
-  $("leftTitle").textContent = on ? (current?.title || "체험") : "체험 고르기";
+  $("menu").classList.toggle("compact", on);          // the menu stays: another experience is one click away
+  $("running").hidden = !on;
+  $("leftTitle").textContent = on ? `체험 고르기 · 지금: ${current?.title || ""}` : "체험 고르기";
 }
 
 function renderControls(list) {
@@ -281,6 +282,7 @@ function handle(m) {
       running = m.name; renderMenu(); setStatus("준비하는 중… (처음엔 1분쯤 걸릴 수 있어요)");
       break;
     case "scene":
+      if (!running) break;                                 // a stale scene from a run that has ended
       current = m;
       buildScene(m); renderControls(m.controls); renderPanels(m);
       $("about").textContent = m.about || "";
