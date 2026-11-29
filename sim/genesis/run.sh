@@ -1,5 +1,5 @@
 #!/bin/sh
-# Start the physics server: ws://HOST:8765 (meshes on 8766). Extra arguments go to server.py, e.g.
+# Start the physics server: ws://HOST:8765 (the meshes on the same port). Extra arguments go to server.py, e.g.
 #   sh run.sh --backend vulkan        sh run.sh --host 0.0.0.0 --backend gpu
 cd "$(dirname "$0")"
 . .venv/bin/activate

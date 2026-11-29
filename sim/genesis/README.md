@@ -20,16 +20,28 @@ with the CPU build of PyTorch):
 
 ```sh
 sh sim/genesis/setup.sh                 # once: venv, PyTorch (CPU), genesis-world, the SO-101 URDF and meshes
-sh sim/genesis/run.sh                   # ws://localhost:8765, meshes on :8766
+sh sim/genesis/run.sh                   # ws://localhost:8765 (the meshes on the same port)
 ```
 
 Then open `lab.html` (on the dev server `http://localhost:8090/lab.html`, or the
 [published page](https://ailab-kr.github.io/webrobot/lab.html)) and press **⚡ 연결하고 시작**.
 
 Options: `--backend cpu|gpu|vulkan|metal` and `--host 0.0.0.0` for other machines. `TORCH=rocm6.4 sh setup.sh` installs a
-ROCm build of PyTorch instead of the CPU build. A page served over HTTPS may connect to `ws://localhost`. A server on
-another machine needs `wss://` (TLS, for example behind a reverse proxy), because browsers block plain `ws://` from
-HTTPS pages.
+ROCm build of PyTorch instead of the CPU build.
+
+**From another computer** (for example the published page on a laptop, the server on a lab PC): the page is HTTPS, so
+it needs `wss://`. Browsers block plain `ws://` from HTTPS pages, and Chrome asks before a public site may reach
+`localhost` or the local network. A tunnel gives the server an HTTPS address in one command, because the WebSocket
+and the meshes share one port:
+
+```sh
+cloudflared tunnel --url http://localhost:8765     # prints https://<name>.trycloudflare.com
+```
+
+Then use `wss://<name>.trycloudflare.com` in the page, or open
+`https://ailab-kr.github.io/webrobot/lab.html?server=wss://<name>.trycloudflare.com`. Anyone with that address can
+drive the simulated arm while the tunnel runs; close it when the class ends. A reverse proxy with a certificate (Caddy,
+nginx) does the same for a permanent server.
 
 ## What is modelled
 
