@@ -51,7 +51,11 @@ export function createArm3D(container, opts = {}) {
   controls.minDistance = 22; controls.maxDistance = 170;
   // from the robot's front-right, so it faces the viewer and what it draws on the plane in front of it is readable
   const resetCamera = () => {
-    if (show) { camera.position.set(78, 40, 66); controls.target.set(6, 17, 0); }
+    if (show) {   // opts.zoom < 1 moves the camera closer (a small panel)
+      const k = opts.zoom || 1;
+      controls.target.set(6, 17, 0);
+      camera.position.set(6 + 72 * k, 17 + 23 * k, 66 * k);
+    }
     else { camera.position.set(66, 34, 34); controls.target.set(8, 12, 0); }
     controls.update(); dirty = true;
   };

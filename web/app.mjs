@@ -641,4 +641,6 @@ try {
 } catch (e) {
   print(`편집기를 불러오지 못했습니다: ${e}\n`, "#f85149");
 }
-openFile(ws.active ?? ws.openTabs[0]);
+// ?lesson=N (from the student guide, learn.html): open lesson N
+const asked = LESSONS[Number(params.get("lesson")) - 1];
+openFile(asked ? `lessons/${asked.file}` : ws.active ?? ws.openTabs[0]);
