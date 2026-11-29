@@ -197,6 +197,8 @@
   dialog::backdrop { background:#0008; }
   dialog h3 { margin:0 0 10px; }
   dialog table { border-collapse:collapse; font-size:13px; width:100%; }
+  .learnRow { display:flex; gap:8px; align-items:center; margin:6px 0; font-size:13px; }
+  .learnRow label { width:72px; color:var(--dim); } .learnRow input, .learnRow select { flex:1; }
   dialog td { padding:4px 6px; border-bottom:1px solid var(--line2); }
   dialog input[type=text] { width:100%; background:#010409; border:1px solid var(--line); border-radius:6px; padding:6px 8px; font:13px ui-monospace, Consolas, monospace; }
   dialog .err { color:var(--bad); font-size:12.5px; min-height:1.3em; margin-top:4px; }
@@ -226,6 +228,7 @@
     <option>9600</option><option>57600</option><option selected>115200</option><option>230400</option><option>460800</option><option>921600</option><option>1000000</option>
   </select>
   <button id="boot" class="primary">▶ 시작하기</button>
+  <button id="learnBtn" title="녹화한 시범(레슨 14)을 교실 GPU 서버에서 학습시키기">🧠 GPU 학습</button>
   <button id="leaderBtn" hidden title="두 번째 팔(사람이 손으로 움직이는 리더 팔)을 /dev/ttyACM1 로 연결">🦾 리더 팔 연결</button>
   <span id="state" class="badge">대기</span>
   <span class="sp"></span>
@@ -335,6 +338,17 @@
     <div class="err" id="nameErr"></div>
     <div class="row"><button value="cancel" formnovalidate>취소</button><button value="ok" class="primary" id="nameOk">확인</button></div>
   </form>
+</dialog>
+
+<dialog id="learnDialog" style="max-width:560px">
+  <h3>🧠 GPU로 학습시키기 (모방 학습 ②)</h3>
+  <p style="font-size:13px;color:#c9d1d9;margin:4px 0 10px">레슨 14로 녹화한 시범을 교실 GPU 서버에 보내 정책(신경망)을 학습시키고, 결과를 이 브라우저의 리눅스(<code>~/ws/models</code>)로 받아 옵니다. 받은 뒤 레슨 15로 실행하세요.</p>
+  <div class="learnRow"><label for="learnServer">GPU 서버</label><input type="text" id="learnServer" spellcheck="false" placeholder="wss://….trycloudflare.com (선생님께 받은 주소)"></div>
+  <div class="learnRow"><label for="learnTask">과제</label><select id="learnTask"></select><button id="learnRefresh" title="녹화한 과제 다시 찾기">↻</button></div>
+  <div class="learnRow"><label for="learnEpochs">학습 횟수</label><select id="learnEpochs"><option value="200">200 (빠르게)</option><option value="400" selected>400 (보통)</option><option value="1200">1200 (꼼꼼히)</option></select></div>
+  <canvas id="learnChart" width="520" height="140" style="width:100%;height:140px;background:#0b0f14;border:1px solid #30363d;border-radius:6px;margin-top:8px"></canvas>
+  <div id="learnStatus" style="font-size:13px;color:#c9d1d9;min-height:40px;margin-top:6px">과제를 고르고 학습을 시작하세요.</div>
+  <div class="row"><button id="learnGo" class="primary">▶ 학습 시작</button><button onclick="this.closest('dialog').close()">닫기</button></div>
 </dialog>
 
 <dialog id="helpDialog">

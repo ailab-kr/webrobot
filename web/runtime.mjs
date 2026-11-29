@@ -7,9 +7,10 @@ import { SimSerialPort, SO101_JOINTS } from "../src/so101-sim.mjs";
 import { startSerialBridge, GUEST_SETUP } from "../src/bridge.mjs";
 import { FrameParser, INST, STS } from "../src/feetech.mjs";
 import { FeetechBus } from "../src/bus-client.mjs";
+import { guestWriteScripts } from "./guest-files.mjs";
 
 // Printed at every start, so a screenshot tells which version ran (a browser may keep an older copy for a while).
-export const VERSION = "v2026.11.29-e (보정)";
+export const VERSION = "v2026.11.30-a (모방 학습)";
 import { LESSON_FILES } from "./workspace.mjs";
 
 // Paths relative to this module, so the pages work from any directory (a dev server, GitHub Pages, a USB stick).
@@ -302,6 +303,32 @@ export function createRuntime(hooks = {}) {
     rt.leader = await startSerialBridge(rt.vm, p, { vsockPort: 5601, device: "/dev/ttyACM1", log: (m) => H.say(m) });
     H.say("리더 팔 연결: /dev/ttyACM1. '11 로봇 진단'으로 두 팔을 확인한 뒤 '12 리더 팔로 조종하기'를 실행해 보세요.");
     return rt.leader;
+  };
+
+  /** A quiet shell command in the guest (not shown in the terminal): { out, err, code }. */
+  rt.shell = async (cmd) => {
+    const p = await rt.vm.spawn("sh", ["-c", cmd], { pty: false });
+    const all = async (s) => { const r = s.getReader(), d = new TextDecoder(); let t = ""; for (;;) { const { value, done } = await r.read(); if (done) return t; t += d.decode(value, { stream: true }); } };
+    const [out, err] = await Promise.all([all(p.stdout), all(p.stderr)]);
+    const end = await ((p.ended ?? p.exited)?.catch?.(() => null) ?? null);
+    return { out, err, code: end?.type === "exit" ? end.code : null };
+  };
+  /** Recorded demonstrations (lesson 14): [{task, episodes}] from ~/ws/data. */
+  rt.listTasks = async () => {
+    const r = await rt.shell(`cd ~/ws/data 2>/dev/null && for d in */; do echo "\${d%/} $(ls "$d" | grep -c '^ep_')"; done`);
+    return r.out.trim().split("\n").filter(Boolean).map((l) => { const [task, n] = l.split(" "); return { task, episodes: Number(n) }; }).filter((t) => t.episodes > 0);
+  };
+  rt.readDemos = async (task) => {
+    const r = await rt.shell(`python3 -c 'import glob, json, os, sys; print(json.dumps([json.load(open(p)) for p in sorted(glob.glob(os.path.expanduser("~/ws/data/" + sys.argv[1] + "/ep_*.json")))]))' '${task.replace(/[^\w-]/g, "")}'`);
+    return JSON.parse(r.out.trim() || "[]");
+  };
+  /** Write a (large) text file into the guest, in chunks under unkernel's 64 KB command limit. */
+  rt.writeGuestFile = async (path, text) => {
+    const home = (await rt.shell("echo $HOME")).out.trim();
+    for (const cmd of guestWriteScripts(path.replace(/^~/, home), text)) {
+      const r = await rt.shell(cmd);
+      if (r.code) throw new Error(`파일을 쓰지 못했습니다: ${r.err.trim()}`);
+    }
   };
 
   /** The arms were the other way round: the follower's port goes to /dev/ttyACM1 and the leader's to /dev/ttyACM0. */
