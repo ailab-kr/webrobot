@@ -9,7 +9,7 @@ import time
 import numpy as np
 
 import gpu
-from so101 import H, L1, L2, L3, Arm, fk, view
+from so101 import H, S, L1, L2, L3, Arm, fk, view
 
 ROUND = 15.0                        # seconds per round
 MOVE = 0.6                          # seconds for one move to a ball
@@ -67,7 +67,7 @@ def think_numpy(ball):
         d = np.radians
         a1, a2 = d(T1), d(T1 + 90 + EL)
         a3 = a2 + d(WR)
-        r = L1 * np.sin(a1) + L2 * np.sin(a2) + L3 * np.sin(a3)
+        r = S + L1 * np.sin(a1) + L2 * np.sin(a2) + L3 * np.sin(a3)
         z = H + L1 * np.cos(a1) + L2 * np.cos(a2) + L3 * np.cos(a3)
         x, y = r * np.cos(d(p)), r * np.sin(d(p))
         dist = (x - bx) ** 2 + (y - by) ** 2 + (z - bz) ** 2
@@ -88,7 +88,7 @@ layout(std430, binding = 0) buffer Out { uint out_[]; };        // per thread: d
 layout(push_constant) uniform P {
     float pan0, pan1; uint npan;   float lift0, lift1; uint nlift;
     float elb0, elb1; uint nelb;   float wr0, wr1; uint nwr;
-    float H, L1, L2, L3, bx, by, bz;
+    float H, S, L1, L2, L3, bx, by, bz;
 } p;
 
 float at(float a, float b, uint n, uint k) { return a + (b - a) * float(k) / float(n - 1u); }   // like linspace
@@ -105,7 +105,7 @@ void main() {
             float elb = at(p.elb0, p.elb1, p.nelb, e), wr = at(p.wr0, p.wr1, p.nwr, w);
             // forward kinematics, as so101.fk() does it
             float t1 = radians(lift), t2 = radians(lift + 90.0 + elb), t3 = t2 + radians(wr);
-            float r = p.L1 * sin(t1) + p.L2 * sin(t2) + p.L3 * sin(t3);
+            float r = p.S + p.L1 * sin(t1) + p.L2 * sin(t2) + p.L3 * sin(t3);
             float z = p.H + p.L1 * cos(t1) + p.L2 * cos(t2) + p.L3 * cos(t3);
             vec3 tip = vec3(r * cos(radians(pan)), r * sin(radians(pan)), z);
             vec3 d = tip - vec3(p.bx, p.by, p.bz);
@@ -125,7 +125,7 @@ def think_gpu(ball):
     push = []
     for a, b, n in RANGES.values():
         push += [float(a), float(b), n]
-    push += [H, L1, L2, L3, *map(float, ball)]
+    push += [H, S, L1, L2, L3, *map(float, ball)]
     (out,), ms = gpu.run(SHADER, groups=(PAIRS + 63) // 64, outputs=[(PAIRS * 2, np.uint32)], push=push)
     gpu_ms_total += ms
     d, idx = out[0::2].view(np.float32), out[1::2]

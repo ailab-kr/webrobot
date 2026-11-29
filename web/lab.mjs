@@ -50,7 +50,12 @@ $("cam").onclick = () => view?.resetCamera();
 $("reset").onclick = () => { rt.port?.reset?.(); view?.clearTrail(); };
 
 // commanded vs physics, per joint
-$("joints").innerHTML = NAMES.map((n, i) => `<tr><td>${n}</td><td id="jg${i}">—</td><td id="jp${i}">—</td><td id="jd${i}">—</td></tr>`).join("");
+// with torque off a slider moves the joint the way a hand would (lesson 7's demonstration); gravity still pulls
+const RANGE = [[-110, 110], [-86, 114], [-113, 80], [-90, 100], [-150, 150], [-10, 100]];
+$("joints").innerHTML = NAMES.map((n, i) => `<tr><td>${n}</td><td id="jg${i}">—</td><td id="jp${i}">—</td><td id="jd${i}">—</td>` +
+  `<td class="hand"><input type="range" id="jh${i}" min="${RANGE[i][0]}" max="${RANGE[i][1]}" value="0" disabled aria-label="${n} 손으로 움직이기"></td></tr>`).join("");
+const hands = NAMES.map((_, i) => $(`jh${i}`));
+hands.forEach((s, i) => (s.oninput = () => rt.moveByHand(i + 1, Math.round(2048 + (+s.value * 4096) / 360))));
 setInterval(() => {
   if (!rt.port?.servos) return;
   const pos = rt.jointSteps();
@@ -60,6 +65,9 @@ setInterval(() => {
     $(`jp${i}`).textContent = `${now.toFixed(1)}°`;
     $(`jd${i}`).textContent = on ? `${d >= 0 ? "+" : ""}${d.toFixed(1)}°` : "";
     $(`jd${i}`).className = on && Math.abs(d) > 3 ? "big" : "";
+    const h = hands[i], free = rt.handFree(i + 1);
+    h.disabled = !free;
+    if (document.activeElement !== h || !free) h.value = Math.round(now);
   });
   if (view) { const t = view.tip; $("tipInfo").textContent = `손끝 x ${t.x.toFixed(1)}  y ${t.y.toFixed(1)}  z ${t.z.toFixed(1)} cm`; }
 }, 100);

@@ -60,7 +60,7 @@ const CODE = [
   ["cm", "# 시뮬레이터에서도, 실제 로봇에서도 똑같이"], ["", "\n"],
   ["kw", "from"], ["", " so101 "], ["kw", "import"], ["", " Arm\n\n"],
   ["kw", "with"], ["", " "], ["fn", "Arm"], ["", "() "], ["kw", "as"], ["", " arm:\n"],
-  ["", "    arm."], ["fn", "go"], ["", "("], ["num", "20"], ["", ", "], ["num", "0"], ["", ", "], ["num", "15"], ["", ")      "], ["cm", "# 손끝을 (20, 0, 15) cm로"], ["", "\n"],
+  ["", "    arm."], ["fn", "go"], ["", "("], ["num", "28"], ["", ", "], ["num", "0"], ["", ", "], ["num", "15"], ["", ")      "], ["cm", "# 손끝을 (28, 0, 15) cm로"], ["", "\n"],
   ["", "    arm."], ["fn", "gripper"], ["", "("], ["num", "40"], ["", ")        "], ["cm", "# 그리퍼 열기"], ["", "\n"],
   ["", "    arm."], ["fn", "go"], ["", "("], ["num", "18"], ["", ", "], ["num", "6"], ["", ", "], ["num", "3"], ["", ", pitch="], ["num", "180"], ["", ")\n"],
   ["", "    arm."], ["fn", "gripper"], ["", "("], ["num", "0"], ["", ")         "], ["cm", "# 잡기"], ["", "\n"],
@@ -113,11 +113,11 @@ new IntersectionObserver(([e], o) => {
 }, { threshold: 0.35 }).observe($("race"));
 
 // ---- the arm in the hero ---------------------------------------------------------------------------------------------
-const { H, L1, L2, L3 } = GEOM;
+const { H, S, L1, L2, L3 } = GEOM;
 /** so101.ik(): tip (x, y, z) cm, pitch from straight up -> joint degrees, or null when out of reach. */
 function ik(x, y, z, pitch) {
   const pan = (Math.atan2(y, x) * 180) / Math.PI, r = Math.hypot(x, y), p = (pitch * Math.PI) / 180;
-  const dx = r - L3 * Math.sin(p), dz = z - L3 * Math.cos(p) - H;
+  const dx = r - S - L3 * Math.sin(p), dz = z - L3 * Math.cos(p) - H;      // from the shoulder axis
   const c = (dx * dx + dz * dz - L1 * L1 - L2 * L2) / (2 * L1 * L2);
   if (c < -1 || c > 1) return null;
   const b = -Math.acos(c), a1 = Math.atan2(dz, dx) - Math.atan2(L2 * Math.sin(b), L1 + L2 * Math.cos(b));
@@ -143,7 +143,7 @@ try { arm = createArm3D(stage, { showcase: true }); } catch (e) { console.warn("
 
 if (arm) {
   arm.setTrailMode("rainbow");
-  const PLANE = 19;                                  // cm in front of the base: the plane the pointer moves on
+  const PLANE = 27;                                  // cm in front of the base: the plane the pointer moves on
   let mode = "auto", lastMove = -1e9, visible = true, gripper = 18, hits = 0;
   const balls = [];                                  // { at: [x, y, z], state, born }
   const redrawBalls = () => { arm.setTargets(balls.map((b) => b.at)); balls.forEach((b, k) => arm.markTarget(k, b.state)); };

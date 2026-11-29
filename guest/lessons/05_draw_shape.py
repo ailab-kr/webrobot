@@ -6,7 +6,7 @@ import math
 from so101 import Arm, fk, ik
 
 SHAPE = "heart"
-WALL_X = 20.0           # an imaginary wall 20 cm in front of the robot
+WALL_X = 28.0           # an imaginary wall 28 cm in front of the robot
 CENTER_Z = 17.0         # the drawing's centre height
 SIZE = 5.0              # cm
 POINTS = 90
