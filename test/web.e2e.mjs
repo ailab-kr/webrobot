@@ -49,6 +49,17 @@ try {
   expect(landing.hits >= 1 && landing.lessons === 10 && landing.cta && /로봇은 진짜/.test(landing.h1),
     `landing page: the arm touched the clicked ball (${landing.hits}), ${landing.lessons} lessons listed, buttons open the app`);
 
+  // the student guide: a quiz earns a badge, a packet gets its reply, the level switch changes the text
+  await page.goto(new URL("learn.html", BASE).href);
+  await page.locator('.quiz[data-stage="1"] .q').nth(0).locator("button").nth(2).click();
+  await page.locator('.quiz[data-stage="1"] .q').nth(1).locator("button").nth(3).click();
+  await page.click("#p-send"); await page.waitForTimeout(2300);
+  await page.click('.levels button[data-l="3"]');
+  const learn = await page.evaluate(() => ({ badges: document.getElementById("badgeCount").textContent, reply: document.getElementById("p-reply").textContent,
+    l3: getComputedStyle(document.querySelector("#s4 .lv.l3")).display }));
+  expect(learn.badges === "1" && /여기 있어요/.test(learn.reply) && learn.l3 === "block",
+    `student guide: a quiz badge (${learn.badges}), the motor replies, the level switch shows the high-school text`);
+
   await page.goto(new URL("app.html", BASE).href);
   log(`${BASE} cross-origin isolated: ${await page.evaluate(() => crossOriginIsolated)}`);
   expect(await page.evaluate(() => typeof WebAssembly.Suspending === "function"), "JSPI present");
