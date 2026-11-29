@@ -46,7 +46,7 @@ try {
   const landing = await page.evaluate(() => ({ hits: window.webrobotLanding.hits, lessons: document.querySelectorAll("#path .lesson").length,
     cta: [...document.querySelectorAll("a.btn.primary")].every((a) => a.getAttribute("href") === "app.html"), h1: document.querySelector("h1").textContent }));
   await page.screenshot({ path: "work/landing.png" });
-  expect(landing.hits >= 1 && landing.lessons === 12 && landing.cta && /로봇은 진짜/.test(landing.h1),
+  expect(landing.hits >= 1 && landing.lessons === 13 && landing.cta && /로봇은 진짜/.test(landing.h1),
     `landing page: the arm touched the clicked ball (${landing.hits}), ${landing.lessons} lessons listed, buttons open the app`);
 
   // the student guide: a quiz earns a badge, a packet gets its reply, the level switch changes the text
@@ -67,7 +67,7 @@ try {
   // before booting: welcome, explorer, editor with Python highlighting
   await page.waitForSelector(".cm-editor .cm-line");
   const files = await page.$$eval("#files .file[data-path]", (els) => els.map((e) => e.dataset.path));
-  expect(files.filter((p) => p.startsWith("lessons/")).length === 14 && files.includes("my/hello.py"), `explorer: 12 lessons + so101.py + gpu.py + my/hello.py (${files.length} files)`);
+  expect(files.filter((p) => p.startsWith("lessons/")).length === 15 && files.includes("my/hello.py"), `explorer: 13 lessons + so101.py + gpu.py + my/hello.py (${files.length} files)`);
   const colors = await page.$$eval(".cm-content span", (s) => new Set(s.map((e) => getComputedStyle(e).color)).size);
   expect(colors >= 4, `the editor highlights Python (${colors} token colours)`);
   expect(await page.isVisible("#welcome"), "a welcome card explains the steps before starting");

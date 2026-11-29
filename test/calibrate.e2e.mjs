@@ -1,0 +1,82 @@
+// Lesson 13 with a scripted "person": two simulated arms (follower /dev/ttyACM0, leader /dev/ttyACM1) are moved
+// by hand when the wizard asks (their servos set directly, torque off). The follower is built "differently":
+// its L pose is not step 2048 and its elbow turns the other way. After calibration, with WEBROBOT_REAL=1:
+//   - the follower reads 0 degrees in the L pose and +20 when its elbow is turned the "+" way;
+//   - a goal outside the recorded range is held back (not passed to the servo);
+//   - lesson 12 follows in absolute angles: the follower takes the leader's angle, not just its change.
+import { existsSync } from "node:fs";
+import { SimSerialPort } from "../src/so101-sim.mjs";
+import { startSerialBridge } from "../src/bridge.mjs";
+import { bootDebian, prepareGuest } from "../src/node-vm.mjs";
+
+const IMAGE = existsSync("dist/webrobot.erofs") ? "dist/webrobot.erofs" : undefined;
+const vm = await bootDebian({ work: "work/lessons-test", image: IMAGE, net: !IMAGE, mounts: { "/work": "guest" } });
+await prepareGuest(vm);
+const follower = new SimSerialPort({ latencyMs: 1 }); await follower.open();
+const leader = new SimSerialPort({ latencyMs: 1 }); await leader.open();
+await startSerialBridge(vm, follower, { log: () => {} });
+await startSerialBridge(vm, leader, { vsockPort: 5601, device: "/dev/ttyACM1", log: () => {} });
+
+const D = 4096 / 360;
+// how each arm was "assembled": the L pose in steps, and the elbow's direction
+const BUILD = { follower: { zero: 2048 + 300, elbowSign: -1 }, leader: { zero: 2048, elbowSign: 1 } };
+const arms = { follower, leader };
+const set = (arm, id, steps) => { const s = arms[arm].servos.get(id); s.pos = steps; s.put("Present_Position", Math.round(steps)); };
+const pose = (arm, deg = {}) => {          // put an arm in the L pose plus some joints moved (degrees, our convention)
+  const b = BUILD[arm];
+  for (let id = 1; id <= 6; id++) {
+    const sign = id === 3 ? b.elbowSign : 1;
+    set(arm, id, b.zero + sign * (deg[id] || 0) * D);
+  }
+};
+pose("follower"); pose("leader");
+
+const sh = (cmd, env = "") => vm.spawn("sh", ["-c", `cd /tmp && ${env} PYTHONPATH=/work/lessons ${cmd} 2>&1`], { pty: false, user: "user" });
+const p = await sh("python3 /work/lessons/13_calibrate.py", "WEBROBOT_REAL=1 CAL_FAST=1 HOME=/tmp/calhome");
+let arm = null, out = "";
+const JOINT_ID = { shoulder_pan: 1, shoulder_lift: 2, elbow_flex: 3, wrist_flex: 4, gripper: 6 };
+const reader = p.stdout.getReader(), dec = new TextDecoder();
+for (;;) {
+  const { value, done } = await reader.read();
+  if (done) break;
+  const text = dec.decode(value, { stream: true });
+  out += text;
+  for (const line of text.split("\n")) {
+    if (/팔로워 팔 \(/.test(line)) arm = "follower";
+    if (/리더 팔 \(/.test(line)) arm = "leader";
+    const m = line.match(/^\s+(\w+): /);
+    if (m && JOINT_ID[m[1]]) setTimeout(() => pose(arm, { [JOINT_ID[m[1]]]: 30 }), 300);   // move it the "+" way
+    if (/다시 L자 자세로/.test(line)) pose(arm);
+    if (/초 동안 모든 관절을 끝에서 끝까지/.test(line)) {                                     // sweep every joint
+      setTimeout(() => pose(arm, { 1: 90, 2: 80, 3: 70, 4: 80, 5: 120, 6: 40 }), 1000);
+      setTimeout(() => pose(arm, { 1: -90, 2: -80, 3: -70, 4: -80, 5: -120, 6: -5 }), 3000);
+      setTimeout(() => pose(arm), 5000);
+    }
+  }
+}
+console.log(out.trim().split("\n").filter((l) => /보정 끝|elbow_flex|!|시간이/.test(l)).join("\n"));
+const saved = /보정 끝!/.test(out);
+
+// after calibration: read the follower in the L pose and with its elbow at +20 (its own way round)
+pose("follower", { 3: 20 });
+const r = await vm.exec("sh", ["-c", `cd /tmp && HOME=/tmp/calhome WEBROBOT_REAL=1 PYTHONPATH=/work/lessons python3 -c '
+from so101 import Arm
+a = Arm(); q = a.read(); print("READ", round(q["shoulder_pan"], 1), round(q["elbow_flex"], 1))
+'`], { user: "user" });
+const m = r.stdout.match(/READ (\S+) (\S+)/);
+const readOk = m && Math.abs(Number(m[1])) < 1 && Math.abs(Number(m[2]) - 20) < 1;
+console.log(`after calibration the follower reads pan ${m?.[1]}, elbow ${m?.[2]} (want 0 and 20)`);
+
+// absolute teleoperation: leader at elbow +25 (and pan +30); the follower must go to the same angles
+pose("follower"); pose("leader", { 1: 30, 3: 25 });
+let fPanMax = 0;
+const sampler = setInterval(() => { fPanMax = Math.max(fPanMax, follower.servos.get(1).get("Goal_Position")); }, 20);
+const t = await vm.exec("sh", ["-c", "cd /tmp && HOME=/tmp/calhome WEBROBOT_REAL=1 TELEOP_SECONDS=3 PYTHONPATH=/work/lessons python3 /work/lessons/12_leader_follower.py 2>&1"], { user: "user" });
+clearInterval(sampler);
+const wantPan = BUILD.follower.zero + 30 * D;
+const teleOk = /같은 각도로 움직입니다/.test(t.stdout) && Math.abs(fPanMax - wantPan) < 15;
+console.log(`teleop: follower pan goal reached ${fPanMax} (want about ${Math.round(wantPan)})`);
+
+const ok = saved && readOk && teleOk;
+console.log(ok ? "PASS" : "FAIL");
+process.exit(ok ? 0 : 1);

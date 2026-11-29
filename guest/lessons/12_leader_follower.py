@@ -6,7 +6,7 @@ import os
 import sys
 import time
 
-from so101 import JOINTS, LEADER, Arm, Leader, bar, to_deg
+from so101 import JOINTS, LEADER, Arm, Leader, bar
 
 SECONDS = int(os.environ.get("TELEOP_SECONDS", 30))
 HZ = 30
@@ -21,8 +21,16 @@ if not os.path.exists(LEADER):
     sys.exit(0)
 
 with Leader() as leader, Arm() as follower:
-    l0 = {n: to_deg(s) for n, s in leader.home.items()}
+    l0 = {n: leader.deg(n, s) for n, s in leader.home.items()}
     f0 = dict(follower.goal)
+    absolute = bool(leader.cal and follower.cal)     # both calibrated: the same angle, not just the same change
+    if absolute:
+        print("두 팔 모두 보정돼 있어요: 팔로워가 리더와 같은 각도로 움직입니다.")
+        print("처음엔 팔로워가 리더 자세로 천천히 옮겨 갑니다.")
+        follower.move_to({n: l0[n] for n in JOINTS}, seconds=2.0)
+        f0 = dict(l0)
+    else:
+        print("보정 전이라 팔로워는 리더의 '움직인 만큼'을 따라 합니다 (13 로봇 보정을 하면 같은 각도로).")
     print(f"{SECONDS}초 동안 리더 팔을 손으로 움직여 보세요. 팔로워가 따라 합니다.")
     t0 = time.perf_counter()
     k, misses = 0, 0
