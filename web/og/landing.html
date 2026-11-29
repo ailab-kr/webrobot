@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>og: landing</title>
+<!-- The social preview card for the landing page, 1200 x 630. tools/og.mjs renders it to og/landing.png on deploy. -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1200px; height: 630px; overflow: hidden; }
+  body { font-family: "Pretendard Variable", Pretendard, "Noto Sans CJK KR", "Noto Sans KR", sans-serif; color: #eef2f8; letter-spacing: -0.02em;
+    background: radial-gradient(70% 90% at 82% 40%, #1c3f8a 0%, transparent 62%), radial-gradient(40% 50% at 100% 100%, #ff8a3d33, transparent 70%), #07090d; position: relative; }
+  .grid { position: absolute; inset: 0; background-image: linear-gradient(#4f8cff14 1px, transparent 1px), linear-gradient(90deg, #4f8cff14 1px, transparent 1px); background-size: 48px 48px;
+    -webkit-mask-image: radial-gradient(80% 80% at 75% 50%, #000 20%, transparent 75%); }
+  .copy { position: absolute; left: 72px; top: 64px; width: 600px; }
+  .brand { display: flex; align-items: center; gap: 14px; font-size: 34px; font-weight: 800; }
+  .brand b { background: linear-gradient(100deg, #4ce0ff, #4f8cff 50%, #a06bff); -webkit-background-clip: text; color: transparent; }
+  h1 { font-size: 92px; line-height: 1.06; font-weight: 800; letter-spacing: -0.05em; margin-top: 46px; }
+  h1 .g { background: linear-gradient(100deg, #4ce0ff, #4f8cff 50%, #a06bff); -webkit-background-clip: text; color: transparent; }
+  p { margin-top: 28px; font-size: 27px; color: #b4bfd0; line-height: 1.45; }
+  p strong { color: #fff; }
+  .chips { position: absolute; left: 72px; bottom: 60px; display: flex; gap: 12px; }
+  .chips span { border: 1.5px solid #2a3445; background: #0c1017cc; border-radius: 999px; padding: 9px 18px; font-size: 21px; font-weight: 650; color: #cfd8e6; }
+  .url { position: absolute; right: 64px; bottom: 66px; font: 600 21px ui-monospace, "DejaVu Sans Mono", monospace; color: #7d8aa0; }
+  .tab { position: absolute; right: 56px; top: 56px; width: 470px; height: 440px; border-radius: 22px; border: 1.5px solid #2a3a58; background: #0b111bcc; box-shadow: 0 30px 80px -30px #000, 0 0 0 1px #ffffff08 inset; overflow: hidden; }
+  .tab .bar { height: 46px; display: flex; align-items: center; gap: 9px; padding: 0 18px; border-bottom: 1px solid #1e2633; }
+  .tab .bar i { width: 13px; height: 13px; border-radius: 50%; background: #2a3445; }
+  .tab .bar span { margin-left: 12px; font: 600 15px ui-monospace, "DejaVu Sans Mono", monospace; color: #6b778a; background: #121926; border-radius: 8px; padding: 4px 12px; }
+  .tab svg { position: absolute; left: 0; top: 46px; }
+</style>
+</head>
+<body>
+<div class="grid"></div>
+<div class="copy">
+  <div class="brand">
+    <svg width="52" height="52" viewBox="0 0 64 64"><rect x="4" y="10" width="56" height="46" rx="12" fill="#0c1017" stroke="#4f8cff" stroke-width="4"/><path d="M18 46 L26 30 L40 34 L46 22" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="46" cy="22" r="5" fill="#ff8a3d"/></svg>
+    <span>Web<b>Robot</b></span>
+  </div>
+  <h1>설치는 <span class="g">0개.</span><br>로봇은 진짜.</h1>
+  <p>브라우저 탭 하나에서 <strong>리눅스·파이썬·LeRobot</strong>.<br>로봇팔을 코딩하는 오픈소스 교실</p>
+</div>
+<div class="tab">
+  <div class="bar"><i></i><i></i><i></i><span>ailab-kr.github.io/webrobot</span></div>
+  <svg width="470" height="394" viewBox="0 0 470 394">
+    <defs>
+      <linearGradient id="rb" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#4ce0ff"/><stop offset=".35" stop-color="#a06bff"/><stop offset=".7" stop-color="#ff5fa2"/><stop offset="1" stop-color="#ffd166"/></linearGradient>
+      <radialGradient id="glow"><stop offset="0" stop-color="#7ee8ff"/><stop offset="1" stop-color="#7ee8ff" stop-opacity="0"/></radialGradient>
+      <linearGradient id="white" x1="0" x2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d9d5cc"/></linearGradient>
+    </defs>
+    <ellipse cx="190" cy="356" rx="130" ry="14" fill="#000" opacity=".45"/>
+    <ellipse cx="200" cy="350" rx="185" ry="26" fill="none" stroke="#4f8cff" stroke-opacity=".35" stroke-width="2"/>
+    <!-- the trail the tip drew -->
+    <path d="M372 196 C 450 230, 430 320, 360 300 S 270 240, 330 190 S 430 150, 410 110" fill="none" stroke="url(#rb)" stroke-width="5" stroke-linecap="round" opacity=".95"/>
+    <!-- base -->
+    <rect x="110" y="322" width="170" height="22" rx="8" fill="url(#white)"/><rect x="200" y="326" width="70" height="8" rx="3" fill="#3b4250"/>
+    <rect x="140" y="268" width="104" height="58" rx="14" fill="url(#white)"/>
+    <rect x="132" y="260" width="120" height="14" rx="7" fill="#b8bec8"/>
+    <rect x="158" y="196" width="68" height="70" rx="12" fill="url(#white)"/>
+    <!-- shoulder servo -->
+    <rect x="160" y="168" width="64" height="48" rx="9" fill="#1b1e24"/><circle cx="192" cy="192" r="13" fill="#c6cad1"/><circle cx="192" cy="192" r="4" fill="#1b1e24"/>
+    <!-- upper arm -->
+    <line x1="192" y1="192" x2="236" y2="62" stroke="#1b1e24" stroke-width="40" stroke-linecap="round" opacity=".25"/>
+    <line x1="192" y1="192" x2="236" y2="62" stroke="url(#white)" stroke-width="36" stroke-linecap="round"/>
+    <line x1="203" y1="160" x2="226" y2="93" stroke="#2c3038" stroke-width="10" stroke-linecap="round"/>
+    <!-- elbow servo -->
+    <rect x="208" y="38" width="58" height="46" rx="9" fill="#1b1e24"/><circle cx="236" cy="62" r="12" fill="#c6cad1"/><circle cx="236" cy="62" r="4" fill="#1b1e24"/>
+    <!-- forearm -->
+    <line x1="236" y1="62" x2="340" y2="128" stroke="url(#white)" stroke-width="30" stroke-linecap="round"/>
+    <line x1="260" y1="78" x2="318" y2="114" stroke="#2c3038" stroke-width="8" stroke-linecap="round"/>
+    <!-- wrist and gripper -->
+    <rect x="318" y="108" width="46" height="40" rx="8" fill="#1b1e24"/><circle cx="340" cy="128" r="10" fill="#c6cad1"/>
+    <path d="M346 140 L 380 186 L 372 192 L 336 150 Z" fill="url(#white)"/>
+    <path d="M358 132 L 392 176 L 384 182 L 350 140 Z" fill="#e8e4db"/>
+    <circle cx="372" cy="196" r="22" fill="url(#glow)" opacity=".9"/><circle cx="372" cy="196" r="6" fill="#bff3ff"/>
+  </svg>
+</div>
+<div class="chips"><span>설치 없음</span><span>3D 시뮬레이터</span><span>USB로 진짜 로봇</span><span>MIT 오픈소스</span></div>
+<div class="url">ailab-kr.github.io/webrobot</div>
+</body>
+</html>

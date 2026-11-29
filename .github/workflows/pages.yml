@@ -51,6 +51,8 @@ jobs:
           gh release download "$IMAGE_TAG" -p webrobot.erofs -p webrobot.erofs.json -D site/distros
           want=$(node -p 'require("./site/distros/webrobot.erofs.json").sha256')
           echo "$want  site/distros/webrobot.erofs" | sha256sum -c
+          # social preview images (og/landing.png, og/learn.png): web/og/*.html rendered by the runner's Chrome
+          node tools/og.mjs site/og
           touch site/.nojekyll
           du -sh site
       - uses: actions/upload-pages-artifact@v3
