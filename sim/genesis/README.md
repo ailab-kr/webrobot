@@ -72,12 +72,15 @@ nginx) does the same for a permanent server.
 | many arms at once (Windows, CPU) | 64 arms: 12,300 arm-steps/s (1.9× real time); 512 arms: 14,500 arm-steps/s (0.3×) |
 | tracking | under 0.5° from the goal after 2 s, torque on |
 
-## Known differences (not fixed here)
+## Geometry, and what does not work yet
 
-`guest/lessons/so101.py` computes IK with a simplified arm: the shoulder on the pan axis, and a 10 cm gripper. In the
-URDF the shoulder sits about 3 cm in front of the pan axis, and the gripper frame is about 15.9 cm from the wrist
-joint. So lessons that use `ik()` (5, 6) put the real (or simulated) tip a few cm away from where they aim. The physics
-lab shows this; correcting `so101.py` changes every lesson's numbers and is a separate decision.
+The lab found that `guest/lessons/so101.py` used a simplified arm: the shoulder on the pan axis, and a 10 cm gripper.
+It now uses the URDF's numbers: the shoulder 3.04 cm in front of the pan axis (`S`), and 15.94 cm from the wrist to
+the gripper frame. Commanded through `ik()`, the simulated tip lands within a few mm of the target.
+
+**Picking the cube does not work in physics yet.** Lesson 6 runs to the end, but the jaws push the cube aside
+instead of closing on it. Shifting the target sideways did not help either. The gripper's contact (collision shapes,
+how far the jaw opens, friction, the force when it closes) needs tuning.
 
 Not verified yet: the GPU backends (`cuda`, `amdgpu`, `metal`); only `cpu` was run. On the dev PC, `amdgpu` is not
 available on Windows, and WSL has no driver for the GPU.
