@@ -8,7 +8,7 @@ import torch.nn as nn
 
 
 class ActorCritic(nn.Module):
-    def __init__(self, obs_dim, act_dim, hidden=(128, 128)):
+    def __init__(self, obs_dim, act_dim, hidden=(128, 128), log_std=-0.5):
         super().__init__()
 
         def mlp(out):
@@ -18,7 +18,7 @@ class ActorCritic(nn.Module):
                 d = h
             return nn.Sequential(*layers, nn.Linear(d, out))
         self.actor, self.critic = mlp(act_dim), mlp(1)
-        self.log_std = nn.Parameter(torch.full((act_dim,), -0.5))
+        self.log_std = nn.Parameter(torch.full((act_dim,), float(log_std)))
 
     def dist(self, obs):
         return torch.distributions.Normal(self.actor(obs), self.log_std.exp())
@@ -32,12 +32,14 @@ class ActorCritic(nn.Module):
 
 class PPO:
     def __init__(self, env, steps_per_iter=24, epochs=5, minibatches=4, lr=3e-4, gamma=0.99, lam=0.95, clip=0.2,
-                 entropy=0.002, hidden=(128, 128)):
+                 entropy=0.002, hidden=(128, 128), log_std=-0.5):
         self.env, self.T, self.epochs, self.mb = env, steps_per_iter, epochs, minibatches
         self.gamma, self.lam, self.clip, self.ent = gamma, lam, clip, entropy
-        self.net = ActorCritic(env.obs_dim, env.act_dim, hidden).to(env.device)
+        self.net = ActorCritic(env.obs_dim, env.act_dim, hidden, log_std).to(env.device)
         self.opt = torch.optim.Adam(self.net.parameters(), lr=lr)
         self.obs = env.reset()
+        if hasattr(env, "t"):        # spread the episode clocks, so the environments do not all reset at once
+            env.t[:] = torch.randint(0, getattr(env, "episode", 100), (env.num_envs,), device=env.device)
         self.iteration = 0
         self.ep_return = torch.zeros(env.num_envs, device=env.device)
         self.finished = []            # returns of episodes that ended in the last iteration

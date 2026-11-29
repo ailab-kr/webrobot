@@ -21,8 +21,11 @@ SHOW = 9                             # drones drawn on the page (a 3x3 grid of s
 SPACING = 3.0
 
 
+ACT = 0.3                            # an action of +-1 is +-30 % of the hover speed: random tries do not crash at once
+
+
 class DroneEnv:
-    obs_dim, act_dim = 17, 4
+    obs_dim, act_dim, episode = 17, 4, EPISODE
 
     def __init__(self, gs, n):
         self.gs, self.num_envs = gs, n
@@ -66,7 +69,7 @@ class DroneEnv:
         return self.obs()[0]
 
     def step(self, a):
-        self.drone.set_propellers_rpm((1 + 0.8 * a) * HOVER)
+        self.drone.set_propellers_rpm((1 + ACT * a) * HOVER)
         self.scene.step()
         self.t += 1
         obs, rel = self.obs()
@@ -104,7 +107,7 @@ def main():
     for i in range(SHOW):
         objects += [{"id": f"d{i}", "shape": "drone", "size": 0.25, "color": "#3d5afe"},
                     {"id": f"t{i}", "shape": "sphere", "size": 0.06, "color": "#ff5252", "opacity": 0.8},
-                    {"id": f"pad{i}", "shape": "box", "size": [2.2, 2.2, 0.004], "color": "#e8eaf6", "static": [*offsets[i], 1, 0, 0, 0]}]
+                    {"id": f"pad{i}", "shape": "box", "size": [2.2, 2.2, 0.004], "color": "#2b3442", "static": [*offsets[i], 1, 0, 0, 0]}]
     C.send({"type": "scene", "title": "스스로 나는 법을 배우는 드론", "objects": objects,
             "camera": {"pos": [7, -9, 7], "lookat": [0, 0, 0.8]},
             "controls": [{"id": "train", "kind": "toggle", "label": "학습하기 (끄면 일시정지)", "value": True},
@@ -132,7 +135,7 @@ def main():
 
     info = {"드론 수": f"{n:,}대", "학습 반복": "0회"}
     env.on_step = show
-    ppo = PPO(env, steps_per_iter=24)
+    ppo = PPO(env, steps_per_iter=32, log_std=-1.0)
     C.status(f"{backend}에서 드론 {n:,}대 준비 ({time.time() - t0:.0f}초). 학습 시작!")
     training, steps, t_train = True, 0, time.time()
     while True:
@@ -144,7 +147,7 @@ def main():
             if m["id"] == "train":
                 training = bool(m["value"])
             elif m["id"] == "restart":
-                ppo = PPO(env, steps_per_iter=24); steps, t_train = 0, time.time()
+                ppo = PPO(env, steps_per_iter=32, log_std=-1.0); steps, t_train = 0, time.time()
                 C.send({"type": "clear_charts"}); C.status("처음부터 다시 배웁니다")
             elif m["id"] == "watch":
                 watch(env, ppo, show)

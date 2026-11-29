@@ -41,6 +41,11 @@ scene3.add(world);
 const things = new Map();                 // id -> Object3D
 const stl = new STLLoader();
 let serverHttp = "";
+const geometries = new Map();             // url -> Promise<BufferGeometry>: every arm shares one download per mesh
+function meshGeometry(url) {
+  if (!geometries.has(url)) geometries.set(url, stl.loadAsync(url).catch((e) => { geometries.delete(url); throw e; }));
+  return geometries.get(url);
+}
 
 function resize() {
   const r = view.getBoundingClientRect();
@@ -86,7 +91,7 @@ function makeThing(o) {
   if (o.shape === "stl") {                                  // a link of a URDF robot: its meshes, each with an offset
     const g = new THREE.Group();
     for (const v of o.visuals || []) {
-      stl.load(new URL(o.base + v.mesh, serverHttp).href, (geo) => {
+      meshGeometry(new URL(o.base + v.mesh, serverHttp).href).then((geo) => {
         const m = new THREE.Mesh(geo, material(o));
         m.position.set(...v.xyz);
         m.rotation.set(...v.rpy, "ZYX");

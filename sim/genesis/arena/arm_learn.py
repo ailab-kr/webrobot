@@ -31,7 +31,7 @@ def quat_rotate(q, v):
 
 
 class ArmEnv:
-    obs_dim, act_dim = 24, 5
+    obs_dim, act_dim, episode = 24, 5, EPISODE
 
     def __init__(self, gs, n):
         self.num_envs = n
@@ -54,7 +54,13 @@ class ArmEnv:
         self.goal, self.target, self.last_a, self.prev_d = z(n, 5), z(n, 3), z(n, 5), z(n)
         self.t = torch.zeros(n, dtype=torch.long, device=self.device)
         self.reached = 0
+        self.d_sum, self.d_n = 0.0, 0         # the mean distance over the steps since the page last asked
         self.on_step = None
+
+    def mean_distance(self):
+        m = self.d_sum / max(1, self.d_n)
+        self.d_sum, self.d_n = 0.0, 0
+        return m
 
     def tip_pos(self):
         p = self.arm.get_links_pos()[:, self.grip] + torch.tensor(PAN_AXIS, device=self.device, dtype=torch.float32)
@@ -97,6 +103,7 @@ class ArmEnv:
         self.t += 1
         obs, rel = self.obs()
         d = rel.norm(dim=-1)
+        self.d_sum += float(d.mean()); self.d_n += 1
         hit = d < 0.015
         r = 20 * (self.prev_d - d) - 0.5 * d - 0.01 * (a - self.last_a).pow(2).sum(-1) + hit.float() * 2.0
         self.prev_d, self.last_a = d, a.clone()
@@ -181,10 +188,11 @@ def main():
             continue
         before = env.reached
         s = ppo.iterate()
-        C.point("dist", "거리", ppo.iteration, float(env.prev_d.mean()) * 100)
+        dist = env.mean_distance() * 100
+        C.point("dist", "거리", ppo.iteration, dist)
         C.point("reach", "도달", ppo.iteration, env.reached - before)
         info.update({"학습 반복": f"{ppo.iteration}회", "학습 시간": f"{time.time() - t_train:.0f}초", "탐험 정도": f"{s['std']:.2f}",
-                     "평균 거리": f"{float(env.prev_d.mean()) * 100:.1f} cm"})
+                     "평균 거리": f"{dist:.1f} cm"})
 
 
 if __name__ == "__main__":
