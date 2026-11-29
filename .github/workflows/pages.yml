@@ -36,6 +36,7 @@ jobs:
           cp web/learn.html site/learn.html
           cp web/kids.html site/kids.html
           cp web/lab.html site/lab.html
+          cp web/arena.html site/arena.html
           cp -r web src guest site/
           cp -r node_modules/unkernel/dist site/unkernel
           # three.js: the two build files and the addons web/arm3d.mjs imports (they import only "three")
