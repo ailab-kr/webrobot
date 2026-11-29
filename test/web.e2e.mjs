@@ -221,6 +221,20 @@ try {
   await page.waitForTimeout(300);
   expect((await page.textContent("#jv0")) === "45°", "student edition: a slider moves the simulated arm");
   await page.screenshot({ path: "work/web-e2e-kids.png" });
+
+  // the physics lab (lab.html): without a Genesis server it loads, shows how to start one, and says so on connect
+  const labErrors = [];
+  const onLabError = (e) => labErrors.push(e.message);
+  page.on("pageerror", onLabError);
+  await page.goto(new URL("lab.html?server=ws://127.0.0.1:9", BASE).href);
+  await page.waitForSelector(".cm-editor .cm-line");
+  await page.click("#go");
+  await page.waitForFunction(() => /연결 실패/.test(document.getElementById("state").textContent), null, { timeout: 30000 }).catch(() => {});
+  const lab = await page.evaluate(() => ({ state: document.getElementById("state").textContent, howto: document.getElementById("howto").textContent,
+    files: document.querySelectorAll("#file option").length, term: document.getElementById("term").textContent }));
+  page.off("pageerror", onLabError);
+  expect(/연결 실패/.test(lab.state) && /setup\.sh/.test(lab.howto) && lab.files >= 10 && /물리 서버/.test(lab.term) && !labErrors.length,
+    `physics lab: loads with ${lab.files} files, explains the server, and reports a missing one (${labErrors.join("; ") || "no page errors"})`);
 } catch (e) {
   ok = false; log(`error: ${e.message}`);
   await page.screenshot({ path: "work/web-e2e-error.png" }).catch(() => {});

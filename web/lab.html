@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebRobot 물리 실험실 · Genesis World</title>
+<meta name="description" content="WebRobot의 파이썬 코드를 Genesis World 물리 시뮬레이션 위의 SO-101에서 그대로 실행하는 실험 페이지.">
+<script type="importmap">
+{ "imports": {
+  "three": "./three/build/three.module.js",
+  "three/addons/": "./three/addons/",
+  "codemirror": "./vendor/codemirror/dist/index.js",
+  "@codemirror/autocomplete": "./vendor/@codemirror/autocomplete/dist/index.js",
+  "@codemirror/commands": "./vendor/@codemirror/commands/dist/index.js",
+  "@codemirror/lang-python": "./vendor/@codemirror/lang-python/dist/index.js",
+  "@codemirror/language": "./vendor/@codemirror/language/dist/index.js",
+  "@codemirror/lint": "./vendor/@codemirror/lint/dist/index.js",
+  "@codemirror/search": "./vendor/@codemirror/search/dist/index.js",
+  "@codemirror/state": "./vendor/@codemirror/state/dist/index.js",
+  "@codemirror/streamparser": "./vendor/@codemirror/streamparser/dist/index.js",
+  "@codemirror/theme-one-dark": "./vendor/@codemirror/theme-one-dark/dist/index.js",
+  "@codemirror/view": "./vendor/@codemirror/view/dist/index.js",
+  "@lezer/common": "./vendor/@lezer/common/dist/index.js",
+  "@lezer/highlight": "./vendor/@lezer/highlight/dist/index.js",
+  "@lezer/lr": "./vendor/@lezer/lr/dist/index.js",
+  "@lezer/python": "./vendor/@lezer/python/dist/index.js",
+  "@marijn/find-cluster-break": "./vendor/@marijn/find-cluster-break/src/index.js",
+  "crelt": "./vendor/crelt/index.js",
+  "style-mod": "./vendor/style-mod/src/style-mod.js",
+  "w3c-keyname": "./vendor/w3c-keyname/index.js"
+} }
+</script>
+<style>
+  :root { color-scheme: dark; --bg:#0d1117; --panel:#161b22; --panel2:#0b0f14; --line:#30363d; --fg:#e6edf3; --dim:#8b949e; --acc:#58a6ff; --ok:#3fb950; --warn:#d29922; --bad:#f85149; --phys:#a371f7; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; font: 14px/1.5 system-ui, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; background: var(--bg); color: var(--fg); display: flex; flex-direction: column; }
+  button, input, select { font: inherit; color: inherit; }
+  button, select { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 11px; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--dim); } button:disabled { opacity: .45; cursor: default; }
+  button.primary { border-color: var(--phys); background: #2d1a52; } button.go { border-color: #2ea043; background: #0f3d1a; font-weight: 600; } button.stop { border-color: var(--bad); background: #3d0f0f; }
+  input[type=text] { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; width: 230px; font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+  a { color: var(--acc); }
+  header { padding: 8px 14px; border-bottom: 1px solid var(--line); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: #010409; }
+  header h1 { font-size: 17px; margin: 0 6px 0 0; } header h1 span { color: var(--phys); } header h1 a { color: inherit; text-decoration: none; }
+  .badge { font-size: 12px; padding: 1px 9px; border-radius: 10px; border: 1px solid var(--line); color: var(--dim); white-space: nowrap; }
+  .badge.ok { color: var(--ok); border-color: var(--ok); } .badge.warn { color: var(--warn); border-color: var(--warn); } .badge.bad { color: var(--bad); border-color: var(--bad); }
+  .sp { flex: 1; }
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(360px, 47%) 1fr; gap: 8px; padding: 8px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  .panel h2 { margin: 0; font-size: 13px; color: var(--dim); font-weight: 600; padding: 7px 12px; border-bottom: 1px solid var(--line); display: flex; gap: 8px; align-items: center; }
+  #viewWrap { position: relative; flex: 1; min-height: 260px; }
+  #view { position: absolute; inset: 0; }
+  #tools { position: absolute; top: 8px; right: 8px; display: flex; gap: 4px; }
+  #tools button { padding: 2px 8px; font-size: 12px; background: #161b22d0; }
+  #tipInfo { position: absolute; left: 8px; top: 8px; font: 12px ui-monospace, Consolas, monospace; background: #0b0f14c0; padding: 2px 7px; border-radius: 5px; }
+  #banner { position: absolute; left: 50%; top: 40px; transform: translateX(-50%); background: #0b0f14d0; border: 1px solid var(--line); border-radius: 10px; padding: 6px 16px; text-align: center; }
+  #banner .b { font-size: 22px; font-weight: 700; } #banner .t, #banner .s { font-size: 12.5px; color: var(--dim); }
+  #connect { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #241a3dee, #0b0f14f5); padding: 20px; text-align: center; }
+  #connect[hidden], #banner[hidden] { display: none; }
+  #connect h3 { margin: 0 0 6px; font-size: 20px; } #connect p { color: var(--dim); margin: 0 0 12px; max-width: 470px; }
+  #connect pre { text-align: left; background: #010409; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 12px; overflow-x: auto; max-width: 560px; }
+  table { width: 100%; border-collapse: collapse; font: 12.5px ui-monospace, Consolas, monospace; }
+  th, td { padding: 3px 10px; text-align: right; border-top: 1px solid #21262d; } th { color: var(--dim); font-weight: 600; } td:first-child, th:first-child { text-align: left; }
+  td.big { color: var(--bad); font-weight: 700; }
+  .bar { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  #editor { flex: 1; min-height: 160px; overflow: hidden; }
+  #term { margin: 0; height: 34%; min-height: 120px; overflow: auto; padding: 8px 12px; font: 12.5px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-word; background: var(--panel2); border-top: 1px solid var(--line); }
+  .note { font-size: 12.5px; color: var(--dim); }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; } #viewWrap { min-height: 360px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1><a href="./">Web<span>Robot</span></a> 물리 실험실</h1>
+  <span class="badge" style="color:var(--phys);border-color:var(--phys)">Genesis World</span>
+  <input type="text" id="url" aria-label="물리 서버 주소" spellcheck="false">
+  <button id="go" class="primary">⚡ 연결하고 시작</button>
+  <span id="state" class="badge">대기</span>
+  <span id="phys" class="badge" title="물리 서버: 백엔드 · 실시간 배율 · 시뮬레이션 시간">물리 —</span>
+  <span class="sp"></span>
+  <a href="app.html" class="note">WebRobot 앱</a>
+  <a href="https://github.com/ailab-kr/webrobot/tree/main/sim/genesis" target="_blank" rel="noopener" class="note">서버 설치법 ↗</a>
+</header>
+<main>
+  <section class="panel">
+    <h2>SO-101 · Genesis 물리 시뮬레이션 <span class="sp"></span><span class="note" id="viewNote">URDF 메시, 물리 엔진이 계산한 자세</span></h2>
+    <div id="viewWrap">
+      <div id="view"></div>
+      <div id="tipInfo">손끝 —</div>
+      <div id="tools"><button id="clearTrail">궤적 지우기</button><button id="reset" title="팔을 처음 자세로, 상자를 처음 자리로">↺ 물리 초기화</button><button id="cam">⌖ 시점</button></div>
+      <div id="banner" hidden></div>
+      <div id="connect">
+        <div>
+          <h3>⚡ 물리 서버에 연결하세요</h3>
+          <p>이 페이지는 학생 코드를 탭 속 리눅스에서 그대로 실행하고, 서보의 움직임은 <b>Genesis World 물리 엔진</b>이 계산합니다. 중력, 접촉, 마찰이 있어 상자는 진짜로 잡아야 들립니다.</p>
+          <pre id="howto"></pre>
+          <p class="note">위 주소창에 서버 주소를 넣고 <b>⚡ 연결하고 시작</b>을 누르세요. 다른 컴퓨터의 서버는 <code>wss://</code>(HTTPS 인증서)가 필요합니다.</p>
+        </div>
+      </div>
+    </div>
+    <table><thead><tr><th>관절</th><th>명령</th><th>물리(실제)</th><th>차이</th></tr></thead><tbody id="joints"></tbody></table>
+  </section>
+  <section class="panel">
+    <div class="bar">
+      <select id="file" aria-label="실행할 파일"></select>
+      <button id="run" class="go">▶ 실행</button>
+      <button id="stop" class="stop" disabled>■ 정지</button>
+      <span class="sp"></span>
+      <span class="note">같은 코드: 시뮬레이터 · 물리 · 실제 팔</span>
+    </div>
+    <div id="editor"></div>
+    <pre id="term"></pre>
+  </section>
+</main>
+<script type="module" src="web/lab.mjs"></script>
+</body>
+</html>
