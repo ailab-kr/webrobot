@@ -437,6 +437,66 @@ async function boot() {
   return ok;
 }
 $("boot").onclick = () => boot();
+// ---- 🧠 GPU 학습: demonstrations (lesson 14) -> the classroom GPU server (arena server, "learn") -> ~/ws/models ----
+const LEARN_KEY = "webrobot.learn.server";
+$("learnServer").value = new URLSearchParams(location.search).get("learn") || localStorage.getItem(LEARN_KEY) || localStorage.getItem("webrobot.arena.server") || "";
+async function learnTasks() {
+  const sel = $("learnTask");
+  if (!rt.vm) { sel.replaceChildren(new Option("먼저 ▶ 시작하기 (리눅스를 켜야 시범을 읽을 수 있어요)", "")); return; }
+  const tasks = await rt.listTasks();
+  sel.replaceChildren(...(tasks.length ? tasks.map((t) => new Option(`${t.task} (시범 ${t.episodes}개)`, t.task)) : [new Option("녹화한 시범이 없어요: 레슨 14를 먼저 실행하세요", "")]));
+}
+function learnChart(points) {
+  const cv = $("learnChart"), g = cv.getContext("2d"), w = cv.width, h = cv.height;
+  g.clearRect(0, 0, w, h);
+  g.fillStyle = "#8b949e"; g.font = "11px system-ui";
+  if (!points.length) { g.fillText("학습 오차 (°²): 학습을 시작하면 그려져요", 10, h / 2); return; }
+  const lg = (v) => Math.log10(Math.max(v, 1e-3)), ys = points.map((p) => lg(p[1]));
+  const y0 = Math.min(...ys), y1 = Math.max(...ys) + 1e-6, x1 = points.at(-1)[0] || 1;
+  g.strokeStyle = "#a371f7"; g.lineWidth = 2; g.beginPath();
+  points.forEach(([x, v], i) => { const X = 36 + (x / x1) * (w - 46), Y = 10 + (1 - (lg(v) - y0) / (y1 - y0)) * (h - 30); i ? g.lineTo(X, Y) : g.moveTo(X, Y); });
+  g.stroke();
+  g.fillText(`${points[0][1].toFixed(1)}°²`, 2, 16); g.fillText(`${points.at(-1)[1].toFixed(2)}°²`, 2, h - 18);
+  g.fillText(`학습 ${points.at(-1)[0]}회`, w - 80, h - 4);
+}
+window.webrobotApp = { rt };                     // for the console and automated tests
+$("learnBtn").onclick = async () => { learnChart([]); $("learnDialog").showModal(); await learnTasks(); };
+$("learnRefresh").onclick = learnTasks;
+$("learnGo").onclick = async () => {
+  const url = $("learnServer").value.trim(), task = $("learnTask").value, status = (t) => { $("learnStatus").textContent = t; };
+  if (!url) return status("GPU 서버 주소를 넣어 주세요 (선생님께 받은 wss://… 주소).");
+  if (!task) return status("과제를 골라 주세요. 없으면 레슨 14로 시범을 먼저 녹화하세요.");
+  localStorage.setItem(LEARN_KEY, url);
+  $("learnGo").disabled = true;
+  try {
+    status("시범을 읽는 중…");
+    const episodes = await rt.readDemos(task);
+    status(`시범 ${episodes.length}개를 GPU 서버로 보내는 중…`);
+    const points = [], t0 = performance.now();
+    const model = await new Promise((resolve, reject) => {
+      const ws = new WebSocket(url);
+      ws.onopen = () => ws.send(JSON.stringify({ type: "learn", name: task, episodes, epochs: Number($("learnEpochs").value) }));
+      ws.onmessage = (e) => {
+        const m = JSON.parse(e.data);
+        if (m.type === "learn_queued") status(m.position ? `대기 중: 앞에 ${m.position}개 조가 학습하고 있어요…` : "학습을 시작합니다…");
+        else if (m.type === "learn_progress") { points.push([m.epoch, m.loss]); learnChart(points); status(`${m.device === "cuda" ? "GPU" : m.device}에서 학습 중: ${m.epoch}/${m.epochs}회, 오차 ${m.loss.toFixed(2)}°²`); }
+        else if (m.type === "learn_done") { ws.close(); resolve(m.model); }
+        else if (m.type === "learn_error") { ws.close(); reject(new Error(m.error)); }
+      };
+      ws.onerror = () => reject(new Error(`${url} 에 연결하지 못했어요. 주소와 서버를 확인하세요.`));
+    });
+    status("학습 끝! 모델을 리눅스로 옮기는 중…");
+    await rt.writeGuestFile(`~/ws/models/${task}.json`, JSON.stringify(model));
+    status(`✓ 끝 (${((performance.now() - t0) / 1000).toFixed(0)}초, ${model.device === "cuda" ? "GPU" : model.device}에서 ${model.seconds}초 학습, 시범 ${model.episodes}개). ` +
+      `레슨 15를 열고 TASK를 "${task}"로 해서 실행하세요. WHICH = "untrained"로 학습 전과 비교할 수 있어요.`);
+    say(`🧠 '${task}' 정책을 받았습니다: ~/ws/models/${task}.json. 레슨 15로 실행하세요.`);
+  } catch (e) {
+    status(`학습하지 못했어요: ${e.message}`);
+  } finally {
+    $("learnGo").disabled = false;
+  }
+};
+
 // one button: connect the leader while it is missing; then swap the two arms' roles if they came the wrong way
 function leaderButton() {
   const both = !!rt.leader;

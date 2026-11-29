@@ -10,6 +10,8 @@ WebSocket ws://HOST:PORT/ (JSON):
   server -> {"type":"menu", items: [{name, title, about, gpu}], running: name|null, backend}
   server -> whatever the experience sends (arena/common.py lists the messages), and {"type":"ended", name, code}
   server -> {"type":"viewers", n} (pages connected), {"type":"controls", values} (a page moved a control: all show it)
+  client -> {"type":"learn", name, episodes, epochs?}    imitation learning (arena/learn.py), one job at a time on the
+  server -> {"type":"learn_queued", position} | learn_progress | learn_done {model} | learn_error   GPU; only to that page
   client -> {"type":"start", name} | {"type":"stop"} | {"type":"control", id, value} | {"type":"keys", keys}
 HTTP  /health, /meshes/<file>.stl (the SO-101's meshes, when the URDF is there)
 """
@@ -90,6 +92,54 @@ class Runner:
         self.name = None
 
 
+class Learner:
+    """Imitation-learning jobs from the pages: a queue, one job at a time, each in its own process (arena.learn)."""
+    def __init__(self, backend):
+        self.backend, self.queue, self.busy = backend, [], False
+
+    async def submit(self, ws, req):
+        self.queue.append((ws, req))
+        for k, (w, _) in enumerate(self.queue):
+            await self.say(w, {"type": "learn_queued", "position": k + (1 if self.busy else 0)})
+        if not self.busy:
+            asyncio.create_task(self.run())
+
+    async def say(self, ws, msg):
+        try:
+            await ws.send(json.dumps(msg, separators=(",", ":")))
+        except websockets.ConnectionClosed:
+            pass
+
+    async def run(self):
+        self.busy = True
+        while self.queue:
+            ws, req = self.queue.pop(0)
+            env = {**os.environ, "PYTHONUNBUFFERED": "1"}
+            if self.backend == "cpu":
+                env["CUDA_VISIBLE_DEVICES"] = ""
+            proc = await asyncio.create_subprocess_exec(sys.executable, "-m", "arena.learn", cwd=ROOT, env=env, limit=2 ** 24,
+                                                        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE)
+            proc.stdin.write(json.dumps(req).encode())
+            proc.stdin.close()
+            done = False
+            while True:
+                line = await proc.stdout.readline()
+                if not line:
+                    break
+                try:
+                    msg = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                done = done or msg.get("type") in ("learn_done", "learn_error")
+                await self.say(ws, msg)
+            code = await proc.wait()
+            if not done:
+                await self.say(ws, {"type": "learn_error", "error": f"학습 프로세스가 끝났습니다 (코드 {code})"})
+            for k, (w, _) in enumerate(self.queue):
+                await self.say(w, {"type": "learn_queued", "position": k + 1})
+        self.busy = False
+
+
 async def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--backend", default="gpu", choices=["cpu", "gpu", "cuda", "amdgpu", "metal"])
@@ -100,6 +150,7 @@ async def main():
     clients = set()
     send_all = lambda msg: websockets.broadcast(clients, json.dumps(msg, separators=(",", ":")))
     runner = Runner(args.backend, send_all)
+    learner = Learner(args.backend)
 
     mesh_dir = os.path.join(ROOT, "SO-ARM100", "Simulation", "SO101", "assets")
     meshes = {n: open(os.path.join(mesh_dir, n), "rb").read() for n in os.listdir(mesh_dir)} if os.path.isdir(mesh_dir) else {}
@@ -140,11 +191,18 @@ async def main():
                     send_all(echo)
                 elif t == "keys":
                     runner.tell(m)
+                elif t == "learn":
+                    eps = m.get("episodes") or []
+                    if not eps or len(eps) > 200:
+                        await ws.send(json.dumps({"type": "learn_error", "error": "시범이 없거나 너무 많아요 (1~200개)"}))
+                    else:
+                        await learner.submit(ws, {"name": str(m.get("name", "task"))[:40], "episodes": eps,
+                                                  "epochs": max(50, min(3000, int(m.get("epochs", 400))))})
         finally:
             clients.discard(ws)
             send_all({"type": "viewers", "n": len(clients)})
 
-    async with websockets.serve(session, args.host, args.port, max_size=2 ** 22, process_request=http_files):
+    async with websockets.serve(session, args.host, args.port, max_size=2 ** 24, process_request=http_files):
         print(f"arena: ws://{args.host}:{args.port}/  backend {args.backend}", flush=True)
         await asyncio.Future()
 
