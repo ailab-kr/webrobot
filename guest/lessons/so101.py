@@ -18,9 +18,14 @@ follower's, measured on its URDF (TheRobotStudio/SO-ARM100, so101_new_calib.urdf
 At all zeros the upper arm points up, the forearm and gripper point forward: an "L".
 Coordinates: x forward, y to the robot's left, z up; the pan axis is at x = y = 0.
 
-On a real arm (the page sets WEBROBOT_REAL=1) every joint stays within MAX_REAL_DEG of the pose it started in
-and moves at half speed: the real arm's calibration is not the simulator's, so absolute poses are not trusted.
+On a real arm (the page sets WEBROBOT_REAL=1) it moves at half speed, and:
+  - not calibrated: every joint stays within MAX_REAL_DEG of the pose it started in (absolute poses are not
+    trusted: the real arm's step 2048 is not the simulator's 0 degrees);
+  - calibrated (lesson 13 writes ~/.webrobot/calibration.json): angles follow the same convention as the
+    simulator (the "L" pose is all zeros, the same directions), and each joint stays inside the range recorded
+    by hand, a little inside its ends. The leader arm has its own calibration.
 """
+import json
 import math
 import os
 import sys
@@ -36,7 +41,18 @@ MIN_LIMIT, MAX_LIMIT, TORQUE, ACCEL, GOAL, PRESENT = 9, 11, 40, 41, 42, 56
 H, S, L1, L2, L3 = 11.66, 3.04, 11.6, 13.5, 15.94
 REAL = os.environ.get("WEBROBOT_REAL") == "1"
 MAX_REAL_DEG = 25.0
+CAL_MARGIN_DEG = 3.0        # a calibrated joint stops this far inside the ends recorded by hand
 ACCEL_LIMIT = 50            # unit 100 steps/s^2; gentle on a real arm
+CAL_PATH = os.path.expanduser("~/.webrobot/calibration.json")
+
+
+def load_calibration():
+    """{"follower": {joint: {"zero", "sign", "min", "max"}}, "leader": {...}} or {} (steps, from lesson 13)."""
+    try:
+        with open(CAL_PATH) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
 
 
 def to_deg(steps):
@@ -118,6 +134,20 @@ class Arm:
         self.goal = None          # the last goal written, in degrees
         self.limits = {}
         self.old_accel = {}
+        self.role = "leader" if port == LEADER else "follower"
+        self.cal = load_calibration().get(self.role) if REAL else None   # the simulator is its own calibration
+        self.clamped = set()      # joints already reported as held back by the safety range
+        if self.cal and self.role == "follower":
+            print("@@view cal " + json.dumps(self.cal, separators=(",", ":")), flush=True)   # the page draws true angles
+
+    # steps <-> degrees: the simulator's convention, or this arm's calibration
+    def deg(self, name, steps):
+        c = self.cal and self.cal.get(name)
+        return c["sign"] * (steps - c["zero"]) / STEPS_PER_DEG if c else to_deg(steps)
+
+    def steps_of(self, name, deg):
+        c = self.cal and self.cal.get(name)
+        return int(round(c["zero"] + c["sign"] * deg * STEPS_PER_DEG)) if c else to_steps(deg)
 
     # reading
     def read_steps(self, tries=8):
@@ -130,7 +160,7 @@ class Arm:
 
     def read(self):
         """The six joint angles in degrees."""
-        return {n: to_deg(s) for n, s in self.read_steps().items()}
+        return {n: self.deg(n, s) for n, s in self.read_steps().items()}
 
     # writing
     def _limit(self, name):
@@ -144,18 +174,27 @@ class Arm:
     def _write(self, pose_deg):
         self.writer.clearParam()
         for name, deg in pose_deg.items():
-            steps = to_steps(deg)
+            want = self.steps_of(name, deg)
             lo, hi = self._limit(name)
-            if REAL and self.home:
+            c = self.cal and self.cal.get(name)
+            if REAL and c:                                   # calibrated: the range recorded by hand
+                m = CAL_MARGIN_DEG * STEPS_PER_DEG
+                lo, hi = max(lo, c["min"] + m), min(hi, c["max"] - m)
+            elif REAL and self.home:                         # not calibrated: near where it started
                 span = MAX_REAL_DEG * STEPS_PER_DEG
                 lo, hi = max(lo, self.home[name] - span), min(hi, self.home[name] + span)
-            steps = int(max(lo, min(hi, steps)))
+            steps = int(max(lo, min(hi, want)))
+            if REAL and steps != want and name not in self.clamped and abs(steps - want) > STEPS_PER_DEG:
+                self.clamped.add(name)
+                why = ("보정한 범위의 끝" if c else
+                       f"보정 전이라 시작 자세 ±{MAX_REAL_DEG:.0f}°까지만 움직여요. '13 로봇 보정'을 하면 실제 범위만큼 움직입니다")
+                print(f"  (안전 범위: {name}은 {deg:+.0f}°까지 가지 못하고 멈췄어요. {why})", file=sys.stderr, flush=True)
             self.writer.addParam(IDS[name], [scs.SCS_LOBYTE(steps), scs.SCS_HIBYTE(steps)])
         self.writer.txPacket()
 
     def torque_on(self):
         self.home = self.read_steps()
-        self.goal = {n: to_deg(s) for n, s in self.home.items()}
+        self.goal = {n: self.deg(n, s) for n, s in self.home.items()}
         for i in IDS.values():
             v, c, _ = retry(lambda: self.pk.read1ByteTxRx(self.port, i, ACCEL))
             if c == scs.COMM_SUCCESS:
@@ -209,9 +248,16 @@ class Arm:
         return self
 
     def __exit__(self, *exc):
+        # parking must finish even if ■ is pressed again: a second SIGINT here would leave the arm half way
+        # with its torque about to go off
+        import signal
+        try:
+            signal.signal(signal.SIGINT, signal.SIG_IGN)
+        except ValueError:                       # not the main thread: nothing to do
+            pass
         try:
             if self.home:
-                self.move_to({n: to_deg(s) for n, s in self.home.items()}, 1.5)
+                self.move_to({n: self.deg(n, s) for n, s in self.home.items()}, 1.5)
                 time.sleep(0.3)
         finally:
             self.torque_off()

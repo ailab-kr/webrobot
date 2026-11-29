@@ -9,7 +9,7 @@ import { FrameParser, INST, STS } from "../src/feetech.mjs";
 import { FeetechBus } from "../src/bus-client.mjs";
 
 // Printed at every start, so a screenshot tells which version ran (a browser may keep an older copy for a while).
-export const VERSION = "v2026.11.29-d";
+export const VERSION = "v2026.11.29-e (보정)";
 import { LESSON_FILES } from "./workspace.mjs";
 
 // Paths relative to this module, so the pages work from any directory (a dev server, GitHub Pages, a USB stick).
@@ -88,7 +88,15 @@ export function createRuntime(hooks = {}) {
     /** The simulator's servo with this id (1..6), when the simulator is the device. */
     simServo: (id) => rt.port?.servos?.get(id),
     /** Steps of the six joints: the simulator's servos, or what the guest last read from a real arm. */
-    jointSteps() { return [...joints].map(([id, j]) => { const sv = rt.simServo(id); return sv ? Math.round(sv.pos) : j.pos; }); },
+    // (a calibrated real arm: its steps mapped to the simulator's convention, so 3D and sliders show true angles)
+    jointSteps() {
+      return [...joints].map(([id, j], k) => {
+        const sv = rt.simServo(id);
+        if (sv) return Math.round(sv.pos);
+        const c = rt.cal?.[SO101_JOINTS[k]];
+        return c ? Math.round(2048 + c.sign * (j.pos - c.zero)) : j.pos;
+      });
+    },
     /** Can the user move joint id by hand (the simulator with that servo's torque off)? */
     handFree(id) { const sv = rt.simServo(id); return !!sv && !sv.mem[STS.Torque_Enable[0]]; },
     /** Move a simulated joint by hand (torque off only). */
@@ -144,6 +152,9 @@ export function createRuntime(hooks = {}) {
       const end = await rt.runExclusive(`${ws.syncScript()} && cd ~/ws/${dir} && exec env PYTHONPATH=$HOME/ws/lessons WEBROBOT_REAL=${real ? 1 : 0} python3 -u ${name}`, {
         label: label ?? `python3 ${p}`,
         onLine: (line) => {
+          // a calibrated real arm tells its calibration once: the 3D view and the sliders then show its true angles
+          const cal = line.match(/^@@view cal (\{.*\})$/);
+          if (cal) { try { rt.cal = JSON.parse(cal[1]); } catch {} return false; }
           if (/^@@view /.test(line)) { onView?.(line); return false; }
           const m = line.match(TRACE); if (m && ws.exists(m[1])) errAt = { path: m[1], line: Number(m[2]) };
           return onLine ? onLine(line) : true;

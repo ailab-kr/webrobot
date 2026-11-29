@@ -261,7 +261,7 @@
             <li>코드를 고쳐 다시 실행하거나 <b>내 파일</b>을 만들어 보세요</li>
           </ol>
           <button id="welcomeStart" class="primary">▶ 시뮬레이터로 시작하기</button>
-          <div class="small">실제 SO-101은 위쪽에서 "실제 SO-101"을 고른 뒤 시작하세요 (Chrome·Edge).</div>
+          <div class="small">실제 SO-101은 위쪽에서 "실제 SO-101"(팔 하나 또는 리더 + 팔로워)을 고른 뒤 시작하세요 (Chrome·Edge). 처음이면 11 진단 → 13 보정 순서로. 자세한 순서: ? 도움말</div>
         </div>
       </div>
     </div>
@@ -348,6 +348,14 @@
     <tr><td><kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd></td><td>들여쓰기 / 내어쓰기</td></tr>
     <tr><td>터미널 <kbd>↑</kbd> <kbd>↓</kbd></td><td>이전 명령 다시 쓰기</td></tr>
   </table>
+  <h3 style="margin-top:14px">실제 SO-101 연결 순서</h3>
+  <ol style="font-size:13px;color:#c9d1d9;padding-left:20px;margin:6px 0">
+    <li><b>팔 하나</b>: "실제 SO-101 · 팔 하나"로 시작하고 포트를 고릅니다. <b>두 팔</b>: "리더 + 팔로워"로 시작하면 허용된 두 포트를 함께 열고, 모터 전압이 높은 쪽(전원 어댑터)을 팔로워로 정합니다. 반대면 <b>⇄ 리더·팔로워 바꾸기</b>.</li>
+    <li><b>11 로봇 진단</b>: 모터 6개, 전압, 읽기 성공률, 어느 포트가 어느 팔인지 확인합니다 (팔은 움직이지 않음).</li>
+    <li><b>13 로봇 보정하기</b>: 손으로 L자 자세, 관절별 + 방향, 끝 범위를 보여 줍니다. 보정 전에는 각 관절이 시작 자세에서 ±25°까지만 움직이고, 보정 후에는 기록한 실제 범위로 움직입니다. 보정은 이 브라우저에 남습니다.</li>
+    <li>그다음 레슨 2~7, 9와 <b>12 리더 팔로 조종하기</b>. 실제 팔은 절반 속도로 움직이고, 끝나면 처음 자세로 돌아가 힘을 끕니다.</li>
+    <li>문제가 생기면 <b>11 로봇 진단</b>의 결과와 아래 상태 줄(serial errors)을 복사해 보내 주세요. USB가 빠졌다 다시 꽂히면 저절로 이어집니다.</li>
+  </ol>
   <p style="font-size:13px;color:#c9d1d9">코드는 이 브라우저에 자동 저장됩니다. 실행하면 리눅스의 <code>~/ws</code> 폴더로 복사되어 돌아갑니다. 오류가 나면 터미널의 빨간 줄 번호를 눌러 그 줄로 갈 수 있습니다.</p>
   <div class="row"><button onclick="this.closest('dialog').close()" class="primary">닫기</button></div>
 </dialog>
