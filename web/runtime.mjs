@@ -7,6 +7,9 @@ import { SimSerialPort, SO101_JOINTS } from "../src/so101-sim.mjs";
 import { startSerialBridge, GUEST_SETUP } from "../src/bridge.mjs";
 import { FrameParser, INST, STS } from "../src/feetech.mjs";
 import { FeetechBus } from "../src/bus-client.mjs";
+
+// Printed at every start, so a screenshot tells which version ran (a browser may keep an older copy for a while).
+export const VERSION = "v2026.11.29-c (두 팔 동시 연결)";
 import { LESSON_FILES } from "./workspace.mjs";
 
 // Paths relative to this module, so the pages work from any directory (a dev server, GitHub Pages, a USB stick).
@@ -310,7 +313,7 @@ export function createRuntime(hooks = {}) {
       else rt.port = await openRobot(src, baud);     // Web Serial asks for the device here, on the click (no await before it)
       H.connected();
       P.begin(); begun = true; P.start("robot");
-      H.say(`장치: ${{ serial: "SO-101 (Web Serial)", serial2: "SO-101 팔로워 (Web Serial) · 리더는 다음에 연결", device: `USB 시리얼 장치 ${baud} bps`, sim: "시뮬레이터 SO-101", physics: "물리 시뮬레이션 SO-101 (Genesis)" }[src] ?? src} (USB ${JSON.stringify(rt.port.getInfo?.() ?? {})})`);
+      H.say(`WebRobot ${VERSION} · 장치: ${{ serial: "SO-101 (Web Serial)", serial2: "SO-101 팔로워 (Web Serial)", device: `USB 시리얼 장치 ${baud} bps`, sim: "시뮬레이터 SO-101", physics: "물리 시뮬레이션 SO-101 (Genesis)" }[src] ?? src} (USB ${JSON.stringify(rt.port.getInfo?.() ?? {})})`);
 
       H.state("Linux 부팅 중", "warn"); P.start("boot");
       const fetchAll = async (dir, names) => Object.fromEntries(await Promise.all(names.map(async (f) =>
