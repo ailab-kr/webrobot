@@ -33,9 +33,13 @@ class Servo {
 }
 
 export class SimSerialPort {
-  constructor({ ids = [1, 2, 3, 4, 5, 6], latencyMs = 1 } = {}) {
+  // faultEvery: every that many replies, fail the way a real Web Serial port does on a framing error or a buffer
+  // overrun: the current readable stream errors (that reply is lost) and port.readable becomes a new stream.
+  constructor({ ids = [1, 2, 3, 4, 5, 6], latencyMs = 1, faultEvery = 0 } = {}) {
     this.servos = new Map(ids.map((id) => [id, new Servo(id)]));
     this.latencyMs = latencyMs;
+    this.faultEvery = faultEvery;
+    this.replies = 0;
     this.parser = new FrameParser();
     this.stats = { rx: 0, tx: 0, packets: 0 };
     this.readable = null; this.writable = null;
@@ -55,6 +59,13 @@ export class SimSerialPort {
 
   #send(bytes) {
     this.stats.tx += bytes.length;
+    if (this.faultEvery && ++this.replies % this.faultEvery === 0) {
+      this.stats.faults = (this.stats.faults || 0) + 1;
+      const old = this.ctl;
+      this.readable = new ReadableStream({ start: (c) => { this.ctl = c; } });
+      try { old.error(new DOMException("simulated buffer overrun", "BufferOverrunError")); } catch {}
+      return;
+    }
     setTimeout(() => { try { this.ctl.enqueue(bytes); } catch {} }, this.latencyMs);
   }
   #receive(chunk) {

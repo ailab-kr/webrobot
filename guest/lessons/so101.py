@@ -87,10 +87,26 @@ def ik(x, y, z, pitch=90.0):
 
 
 # ---- the arm ---------------------------------------------------------------------------------------------
+FOLLOWER, LEADER = "/dev/ttyACM0", "/dev/ttyACM1"     # the page bridges the follower first, the leader (if any) second
+
+
+def retry(call, tries=5):
+    """A Feetech call that answers (value..., comm_result, error): on a real USB bus a reply is lost now and then,
+    so try again a few times before giving up."""
+    for _ in range(tries):
+        r = call()
+        if r[-2] == scs.COMM_SUCCESS:
+            return r
+        time.sleep(0.005)
+    return r
+
+
 class Arm:
-    def __init__(self, port="/dev/ttyACM0"):
+    def __init__(self, port=FOLLOWER):
         self.port = scs.PortHandler(port)
         self.pk = scs.PacketHandler(0)               # protocol 0: STS series
+        if not os.path.exists(port):
+            sys.exit(f"{port} 가 없습니다." + (" 리더 팔은 위쪽 '🦾 리더 팔 연결'로 먼저 연결하세요." if port == LEADER else ""))
         if not self.port.openPort():
             sys.exit(f"cannot open {port}")
         self.port.setBaudRate(1_000_000)
@@ -104,12 +120,13 @@ class Arm:
         self.old_accel = {}
 
     # reading
-    def read_steps(self, tries=5):
+    def read_steps(self, tries=8):
         for _ in range(tries):
             if self.reader.txRxPacket() == scs.COMM_SUCCESS and all(
                     self.reader.isAvailable(i, PRESENT, 2) for i in IDS.values()):
                 return {n: self.reader.getData(i, PRESENT, 2) for n, i in IDS.items()}
-        raise RuntimeError("could not read the six joints")
+        raise RuntimeError("could not read the six joints: 모터 6개 중 대답이 없는 것이 있습니다. "
+                           "팔로워 팔의 전원 어댑터, 모터 사이 케이블, USB 케이블을 확인하고 '로봇 진단' 레슨을 실행해 보세요.")
 
     def read(self):
         """The six joint angles in degrees."""
@@ -119,8 +136,8 @@ class Arm:
     def _limit(self, name):
         if name not in self.limits:
             i = IDS[name]
-            lo, c1, _ = self.pk.read2ByteTxRx(self.port, i, MIN_LIMIT)
-            hi, c2, _ = self.pk.read2ByteTxRx(self.port, i, MAX_LIMIT)
+            lo, c1, _ = retry(lambda: self.pk.read2ByteTxRx(self.port, i, MIN_LIMIT))
+            hi, c2, _ = retry(lambda: self.pk.read2ByteTxRx(self.port, i, MAX_LIMIT))
             self.limits[name] = (lo, hi) if c1 == c2 == scs.COMM_SUCCESS and hi > lo else (0, 4095)
         return self.limits[name]
 
@@ -140,19 +157,20 @@ class Arm:
         self.home = self.read_steps()
         self.goal = {n: to_deg(s) for n, s in self.home.items()}
         for i in IDS.values():
-            v, c, _ = self.pk.read1ByteTxRx(self.port, i, ACCEL)
+            v, c, _ = retry(lambda: self.pk.read1ByteTxRx(self.port, i, ACCEL))
             if c == scs.COMM_SUCCESS:
                 self.old_accel[i] = v
-            self.pk.write1ByteTxRx(self.port, i, ACCEL, ACCEL_LIMIT)
+            retry(lambda: self.pk.write1ByteTxRx(self.port, i, ACCEL, ACCEL_LIMIT))
         self._write(self.goal)                       # goal = present pose before torque: no jump
         for i in IDS.values():
-            self.pk.write1ByteTxRx(self.port, i, TORQUE, 1)
+            if retry(lambda: self.pk.write1ByteTxRx(self.port, i, TORQUE, 1))[-2] != scs.COMM_SUCCESS:
+                print(f"경고: 모터 {i}의 힘(토크)을 켜지 못했습니다", file=sys.stderr)
 
     def torque_off(self):
         for i in IDS.values():
-            self.pk.write1ByteTxRx(self.port, i, TORQUE, 0)
+            retry(lambda: self.pk.write1ByteTxRx(self.port, i, TORQUE, 0))
             if i in self.old_accel:
-                self.pk.write1ByteTxRx(self.port, i, ACCEL, self.old_accel[i])
+                retry(lambda: self.pk.write1ByteTxRx(self.port, i, ACCEL, self.old_accel[i]))
 
     def move_to(self, pose, seconds=1.0, profile=smooth, hz=25):
         """Move the joints named in `pose` (degrees) there in `seconds`; the others hold still."""
@@ -198,6 +216,26 @@ class Arm:
         finally:
             self.torque_off()
             self.port.closePort()
+        return False
+
+
+class Leader(Arm):
+    """The leader arm (the one a person moves by hand): read only. Its torque is never turned on.
+
+        with Leader() as leader:
+            print(leader.read())
+    """
+    def __init__(self, port=LEADER):
+        super().__init__(port)
+
+    def torque_on(self):
+        self.home = self.read_steps()                # remember where it started; no torque, nothing written
+
+    def move_to(self, pose, seconds=1.0, profile=None, hz=25):
+        raise RuntimeError("리더 팔은 사람이 손으로 움직이는 팔이라 명령을 보내지 않습니다")
+
+    def __exit__(self, *exc):
+        self.port.closePort()
         return False
 
 

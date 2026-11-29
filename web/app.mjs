@@ -353,7 +353,7 @@ async function runFile() {
   if (!p) return say("실행할 파일을 탐색기에서 여세요.");
   if (!(await boot())) return;
   if (rt.source === "device") return say("기타 장치 모드에서는 레슨 대신 터미널에서 직접 실행하세요. 예: cd ~/ws/my && python3 파일.py");
-  const l = lessonOf(p), real = rt.source === "serial";
+  const l = lessonOf(p), real = rt.source === "serial" || rt.source === "serial2";
   if (l?.needs === "lerobot" && !rt.hasLeRobot) return say("이 레슨은 WebRobot 이미지(LeRobot 포함)에서만 실행됩니다.");
   if (real && (l ? l.moves : true) && !confirm("실제 로봇팔이 움직일 수 있습니다. 각 관절은 시작 자세에서 최대 ±25°까지만, 절반 속도로 움직이고 끝나면 처음 자세로 돌아가 힘을 풉니다.\n\n팔 주변을 비웠나요?")) return;
   editor?.clearError();
@@ -403,7 +403,8 @@ document.addEventListener("keydown", (e) => {
 // ---- boot: connect the robot, start Linux, bridge /dev/ttyACM0 -------------------------------------------------
 $("source").onchange = () => {
   $("baud").hidden = $("source").value !== "device";
-  $("welcomeStart").textContent = { sim: "▶ 시뮬레이터로 시작하기", serial: "▶ 실제 SO-101 연결하고 시작하기", device: "▶ USB 장치 연결하고 시작하기" }[$("source").value];
+  $("welcomeStart").textContent = { sim: "▶ 시뮬레이터로 시작하기", serial: "▶ 실제 SO-101 연결하고 시작하기",
+    serial2: "▶ 팔로워 팔부터 연결하고 시작하기", device: "▶ USB 장치 연결하고 시작하기" }[$("source").value];
   $("sbDevice").textContent = `장치: ${$("source").selectedOptions[0].textContent.split(" (")[0]}`;
 };
 $("source").onchange();
@@ -415,13 +416,16 @@ async function boot() {
   $("boot").disabled = true; $("source").disabled = true; $("welcomeStart").disabled = true;
   $("runFile").disabled = true; $("runFile").textContent = "⏳ 준비 중";      // ▶ waits for the boot it started
   const src = $("source").value;
+  if (src === "serial2") say("두 팔 모드: 먼저 팔로워(모터 전원이 연결된, 움직일 팔)의 포트를 고르세요. 리더 팔은 시작한 뒤 '🦾 리더 팔 연결'로 연결합니다. 어느 포트인지 모르겠으면 아무거나 고르고 '로봇 진단' 레슨으로 확인하세요.");
   const ok = await rt.boot(src, { baud: $("baud").value });
   if (ok) {
     $("boot").textContent = "✓ 연결됨";
     $("line").disabled = false; $("cmd").querySelector("button").disabled = false;
-    $("source3d").textContent = { sim: "시뮬레이터", serial: "실제 SO-101", device: "기타 장치" }[src];
+    $("source3d").textContent = { sim: "시뮬레이터", serial: "실제 SO-101", serial2: "실제 SO-101 (팔로워)", device: "기타 장치" }[src];
+    $("leaderBtn").hidden = src !== "serial2";
     renderLessonCard();
-    if (src === "device") say("기타 장치: /dev/ttyACM0 를 Python(pyserial)이나 리눅스 명령으로 쓰세요. 예: python3 -c \"import serial; s=serial.Serial('/dev/ttyACM0'); print(s.readline())\"");
+    if (src === "serial2") say("팔로워 팔 연결 완료. 이제 위쪽 '🦾 리더 팔 연결'을 눌러 두 번째 포트(리더 팔)를 고르세요.");
+    else if (src === "device") say("기타 장치: /dev/ttyACM0 를 Python(pyserial)이나 리눅스 명령으로 쓰세요. 예: python3 -c \"import serial; s=serial.Serial('/dev/ttyACM0'); print(s.readline())\"");
     else say("준비 완료. 왼쪽 탐색기에서 레슨을 고르고 ▶ 실행(F5)을 누르세요. 코드를 고쳐서 다시 실행해도 됩니다.");
   } else {
     $("boot").disabled = false; $("source").disabled = false; $("welcomeStart").disabled = false;
@@ -430,6 +434,16 @@ async function boot() {
   return ok;
 }
 $("boot").onclick = () => boot();
+$("leaderBtn").onclick = async () => {
+  try {
+    await rt.connectLeader();
+    $("leaderBtn").textContent = "✓ 리더 팔"; $("leaderBtn").disabled = true;
+    $("source3d").textContent = "실제 SO-101 (리더 + 팔로워)";
+    say("리더 팔 연결 완료 (/dev/ttyACM1). '11 로봇 진단'으로 두 팔을 확인한 뒤 '12 리더 팔로 조종하기'를 실행해 보세요.");
+  } catch (e) {
+    if (!/No port selected/.test(String(e))) say(`리더 팔을 연결하지 못했습니다: ${e.message}`);
+  }
+};
 $("welcomeStart").onclick = () => boot();
 
 // ---- start: load the workspace and the editor ------------------------------------------------------------------

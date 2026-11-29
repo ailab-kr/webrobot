@@ -49,24 +49,56 @@ export const GUEST_SETUP = [
 
 // onTraffic(direction, bytes): optional tap on every chunk ("toDevice" from the guest, "toGuest" from the device),
 // e.g. to draw the arm from the replies the guest's program asks for, with a real arm as with the simulator.
+//
+// A real USB serial port fails now and then: a framing error, a break, the browser's buffer overrunning while the
+// page was busy. Web Serial then errors the readable stream and gives port.readable a fresh one (a "non-fatal"
+// error); only when the device is gone does port.readable stay null. So the reader below starts over on every
+// error, and the writer is taken anew when a write fails. The bytes in flight at the error are lost; the guest's
+// program sees a missed reply, which the Feetech SDK (and so101.py) retries. setPort() swaps in a reopened port
+// after the USB device was unplugged and plugged back, without restarting Linux.
 export async function startSerialBridge(vm, port, { vsockPort = 5600, device = "/dev/ttyACM0", log = () => {}, onTraffic = null } = {}) {
   const listener = vm.vsock.listen(vsockPort);
-  const writer = port.writable.getWriter();
-  const reader = port.readable.getReader();
-  const stats = { toGuest: 0, toDevice: 0, connections: 0 };
+  let writer = port.writable.getWriter();
+  let reader = null;
+  const stats = { toGuest: 0, toDevice: 0, connections: 0, readErrors: 0, writeErrors: 0, lastError: "" };
   let current = null;          // { writer } of the connection the guest program holds now
   let closed = false;
+  const nap = (ms) => new Promise((res) => setTimeout(res, ms));
+  const note = (kind, e) => { stats[kind]++; stats.lastError = `${e?.name || "Error"}: ${e?.message || e}`; };
 
-  // device → guest: one reader for the whole session
+  // device → guest: a reader on whatever port.readable is now, taken again after every error
   (async () => {
     while (!closed) {
-      const { value, done } = await reader.read().catch(() => ({ done: true }));
-      if (done) break;
-      stats.toGuest += value.length;
-      onTraffic?.("toGuest", value);
-      if (current) await current.writer.write(value).catch(() => {});
+      if (!port.readable) { await nap(100); continue; }        // the device is gone (or being reopened)
+      try { reader = port.readable.getReader(); } catch { await nap(50); continue; }   // still locked: a moment
+      try {
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          stats.toGuest += value.length;
+          onTraffic?.("toGuest", value);
+          if (current) await current.writer.write(value).catch(() => {});
+        }
+      } catch (e) {
+        if (!closed) { note("readErrors", e); log(`serial read error (recovered): ${stats.lastError}`); }
+      } finally {
+        try { reader.releaseLock(); } catch {}
+        reader = null;
+      }
+      if (!closed) await nap(5);
     }
   })();
+
+  async function toDevice(value) {
+    for (let attempt = 0; attempt < 3 && !closed; attempt++) {
+      try { await writer.write(value); return; } catch (e) {
+        note("writeErrors", e);
+        try { writer.releaseLock(); } catch {}
+        await nap(20);
+        try { if (port.writable) writer = port.writable.getWriter(); } catch {}
+      }
+    }
+  }
 
   // guest → device: each accepted connection replaces the previous one
   (async () => {
@@ -85,7 +117,7 @@ export async function startSerialBridge(vm, port, { vsockPort = 5600, device = "
           if (done) break;
           stats.toDevice += value.length;
           onTraffic?.("toDevice", value);
-          await writer.write(value);
+          await toDevice(value);
         }
         if (current?.conn === conn) current = null;
       })();
@@ -110,10 +142,21 @@ export async function startSerialBridge(vm, port, { vsockPort = 5600, device = "
 
   return {
     stats,
+    device,
+    get port() { return port; },
+    /** Carry on with another (re)opened port: the same device plugged back in. Linux keeps its /dev node. */
+    async setPort(p) {
+      try { await reader?.cancel(); } catch {}
+      try { writer.releaseLock(); } catch {}
+      port = p;
+      writer = port.writable.getWriter();
+      log(`${device}: the device is back`);
+    },
     async close() {
       closed = true;
       try { proc.kill?.("SIGTERM"); } catch {}
-      try { reader.releaseLock(); writer.releaseLock(); } catch {}
+      try { await reader?.cancel(); } catch {}
+      try { reader?.releaseLock(); writer.releaseLock(); } catch {}
       try { listener.close?.(); } catch {}
     },
   };
