@@ -26,6 +26,15 @@ sh sim/genesis/run.sh                   # ws://localhost:8765 (the meshes on the
 Then open `lab.html` (on the dev server `http://localhost:8090/lab.html`, or the
 [published page](https://ailab-kr.github.io/webrobot/lab.html)) and press **⚡ 연결하고 시작**.
 
+On an NVIDIA GPU (Linux or WSL2), install the CUDA build once and start both servers (this lab and the
+[arena](arena/README.md)) in the background:
+
+```sh
+TORCH=cu128 sh sim/genesis/setup.sh     # once (about 8.7 GB with CUDA PyTorch)
+sh sim/genesis/gpu.sh start 0           # GPU index; lab ws://127.0.0.1:8765, arena ws://127.0.0.1:8770
+sh sim/genesis/gpu.sh status            # or: stop
+```
+
 Options: `--backend cpu|gpu|cuda|amdgpu|metal` and `--host 0.0.0.0` for other machines. `TORCH=rocm6.4 sh setup.sh` installs
 a ROCm build of PyTorch instead of the CPU build (needed for `amdgpu`).
 
@@ -72,6 +81,16 @@ nginx) does the same for a permanent server.
 | many arms at once (Windows, CPU) | 64 arms: 12,300 arm-steps/s (1.9× real time); 512 arms: 14,500 arm-steps/s (0.3×) |
 | tracking | under 0.5° from the goal after 2 s, torque on |
 
+## Measured (NVIDIA: RTX 5070 Ti 16 GB, Core Ultra 7 270K Plus, WSL2, `cuda` backend)
+
+| | |
+|---|---|
+| install | torch 2.11.0+cu128, genesis-world 1.5.0, `.venv` 8.7 GB |
+| SO-101 lab ready | 66 s the first time after the convex decomposition change, 14 s before it (cached kernels) |
+| GPU memory | about 0.8 GB (lab and arena together, idle) |
+| one drone scene | build 46 s (first kernel compile), camera render 420 ms per 320×240 frame (offscreen, WSL) |
+| many drones at once | 4,096 drones: about 2.19 million drone-steps/s |
+
 ## Geometry, and what does not work yet
 
 The lab found that `guest/lessons/so101.py` used a simplified arm: the shoulder on the pan axis, and a 10 cm gripper.
@@ -88,5 +107,5 @@ the gripper frame. Commanded through `ik()`, the simulated tip lands within a fe
   from the robot than the closed tip. Lesson 6 aims the tip 2 cm closer to the robot (`GAP`), and waits 0.5 s after
   closing (a servo reaches its goal after the command). A real SO-101 has the same geometry.
 
-Not verified yet: the GPU backends (`cuda`, `amdgpu`, `metal`); only `cpu` was run. On the dev PC, `amdgpu` is not
+Not verified yet: the `amdgpu` and `metal` backends. `cpu` and `cuda` (above) were run. On the dev PC, `amdgpu` is not
 available on Windows, and WSL has no driver for the GPU.
