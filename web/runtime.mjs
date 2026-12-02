@@ -10,7 +10,7 @@ import { FeetechBus } from "../src/bus-client.mjs";
 import { guestWriteScripts } from "./guest-files.mjs";
 
 // Printed at every start, so a screenshot tells which version ran (a browser may keep an older copy for a while).
-export const VERSION = "v2026.12.02-e";
+export const VERSION = "v2026.12.02-f";
 import { LESSON_FILES } from "./workspace.mjs";
 
 // Paths relative to this module, so the pages work from any directory (a dev server, GitHub Pages, a USB stick).
@@ -162,8 +162,19 @@ export function createRuntime(hooks = {}) {
         },
       });
       ws.markSynced();
+      if (real) await rt.loadCal();                  // lesson 13 may have just written it
       const code = end?.type === "exit" ? end.code : null;
       return { ok: code === 0, code, stopped: rt.stopped, errAt };
+    },
+
+    /** The follower's calibration saved by lesson 13 (it lives on the guest's persistent disk), so the 3D view and
+     *  the sliders show true angles from the start, not only after a program has run. Returns true when found. */
+    async loadCal() {
+      try {
+        const f = JSON.parse((await rt.shell("cat ~/.webrobot/calibration.json 2>/dev/null")).out || "{}").follower;
+        rt.cal = f || null;
+        return !!f;
+      } catch { return false; }
     },
 
     /** Connect the device and boot Linux once; later calls wait for the same boot. Resolves true when ready. */
@@ -409,6 +420,9 @@ export function createRuntime(hooks = {}) {
       P.end(true, installed);
       rt.source = src; rt.hasLeRobot = prebuilt;
       if (rt.pendingLeader) { await rt.connectLeader(rt.pendingLeader); rt.pendingLeader = null; }
+      if (src === "serial" || src === "serial2")
+        H.say(await rt.loadCal() ? "이 팔의 보정 값을 불러왔어요: 3D 화면과 각도가 실제 자세를 따릅니다."
+          : "아직 보정하지 않은 팔이에요: 3D 화면이 실물과 다를 수 있어요. '13 로봇 보정'을 해 보세요.");
       H.state("준비 완료", "ok");
       window.h3 = { vm: rt.vm, bridge: rt.bridge, port: rt.port };          // for the console and automated tests
       return true;
