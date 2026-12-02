@@ -3,6 +3,9 @@
 // scroll reveals, the lesson path (from lessons.mjs), the typed code and the GPU race.
 import { createArm3D, GEOM } from "./arm3d.mjs";
 import { LESSONS } from "./lessons.mjs";
+import { drawHands } from "./hands.mjs";
+
+drawHands(document.getElementById("handsrow"), { theme: "dark", accent: "#ff8a3d" });
 
 const $ = (id) => document.getElementById(id);
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
