@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>팀 작업대 · WebRobot 로봇 공정 실무</title>
+<meta name="description" content="특성화고 로봇 공정 실무 과정의 팀 작업대. 3D 디지털 트윈으로 포인트를 티칭하고 JOB 프로그램을 만들어 로봇 스테이션에 제출합니다.">
+<meta name="theme-color" content="#0f172a">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="WebRobot">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="팀 작업대 · WebRobot 로봇 공정 실무">
+<meta property="og:description" content="3D 디지털 트윈으로 티칭하고, JOB 프로그램을 만들어 진짜 로봇 팔이 있는 스테이션에 제출하세요.">
+<meta property="og:image" content="https://ailab-kr.github.io/webrobot/og/landing.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='6' y='6' width='52' height='52' rx='12' fill='%23facc15'/%3E%3Cpath d='M18 46 L26 28 L40 32 L46 20' fill='none' stroke='%23111' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="web/pro.css">
+<script type="importmap">
+{ "imports": { "three": "./three/build/three.module.js", "three/addons/": "./three/addons/" } }
+</script>
+<style>
+  body { display: flex; flex-direction: column; min-height: 100vh; }
+  main.team { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 470px; gap: 14px; padding: 20px 18px 18px; }
+  .left { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .left .view { flex: 1; min-height: 380px; }
+  .runbar { display: flex; align-items: center; gap: 8px; padding: 10px 12px; flex-wrap: wrap; }
+  .runbar select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); }
+  .runbar .best { font-size: 13.5px; color: var(--dim); }
+  .runbar .best b { color: var(--ink); font-family: var(--mono); }
+  .jogp { padding: 12px 14px; }
+  .jogp > header { padding: 0 0 8px; border: 0; }
+  .right { padding: 14px; overflow: auto; max-height: calc(100vh - 90px); position: sticky; top: 14px; }
+  .brief { background: #0f172a; color: #e8edf4; border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; font-size: 13.5px; }
+  .brief b { color: var(--accent); }
+  .brief p { margin: 4px 0 0; color: #b9c3d2; }
+  .brief details { margin-top: 6px; } .brief summary { cursor: pointer; color: #fde68a; font-weight: 600; }
+  .brief ol { margin: 6px 0 0; padding-left: 20px; color: #cbd5e1; }
+  .foot { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
+  .roles { display: flex; gap: 6px; flex-wrap: wrap; font-size: 12px; margin-top: 8px; }
+  .roles span { background: #1e293b; border-radius: 999px; padding: 3px 9px; color: #cbd5e1; }
+  @media (max-width: 1000px) { main.team { grid-template-columns: 1fr; } .right { max-height: none; position: static; } }
+</style>
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="pro.html"><span class="mk">W</span><span>팀 작업대<small>WebRobot 로봇 공정 실무</small></span></a>
+  <label>팀 <select id="team"></select></label>
+  <label>팀 이름 <input id="nick" maxlength="16" placeholder="예: 로보캅" size="10"></label>
+  <label>미션 <select id="mission"></select></label>
+  <span class="sp"></span>
+  <a href="pro.html#curriculum">과정 안내</a>
+  <a href="words.html" target="_blank">📖 용어집</a>
+  <button class="btn accent" id="submitBtn">📤 스테이션에 제출</button>
+</header>
+
+<main class="team">
+  <div class="left">
+    <div class="view">
+      <div class="stage3d" id="stage" aria-label="SO-101 로봇 팔 3D 디지털 트윈"></div>
+      <div class="over"><span class="chip y" id="missionChip"></span><span class="chip" id="goalChip"></span><span class="sp"></span><span class="chip" id="stateChip">편집 중</span></div>
+      <div class="result" id="result" hidden></div>
+    </div>
+    <div class="runbar panel">
+      <button class="btn go" id="runBtn">▶ 시뮬 실행</button>
+      <button class="btn" id="stopBtn" disabled>■ 멈춤</button>
+      <select id="rate" aria-label="재생 속도"><option value="1">실제 속도</option><option value="2">2배 빠르게</option><option value="4">4배 빠르게</option></select>
+      <button class="btn" id="homeBtn" title="3D 로봇을 준비 자세로, 큐브를 제자리로">⟲ 처음으로</button>
+      <span class="sp"></span>
+      <span class="best" id="best"></span>
+    </div>
+    <section class="panel jogp">
+      <header><b>🕹 조그 · 티칭</b><span class="dim" style="font-size:12.5px">로봇을 움직여 자세를 잡고 오른쪽 <b>📍 현재 자세 저장</b></span></header>
+      <div id="jog"></div>
+    </section>
+  </div>
+
+  <aside class="right panel">
+    <div class="brief" id="brief"></div>
+    <div id="editor"></div>
+    <div class="foot">
+      <button class="btn sm" id="exampleBtn">📘 예제 불러오기</button>
+      <button class="btn sm" id="newBtn">🗒 새로 시작</button>
+      <button class="btn sm" id="pyBtn">🐍 파이썬으로 보기</button>
+      <button class="btn sm" id="importBtn">📥 코드 불러오기</button>
+    </div>
+  </aside>
+</main>
+
+<dialog id="submitDlg">
+  <div class="in">
+    <h3>📤 로봇 스테이션에 제출</h3>
+    <p class="dim" style="margin-top:0">선생님 PC(로봇 스테이션)로 프로그램을 보내는 방법은 두 가지예요.</p>
+    <div id="submitCheck"></div>
+    <p><b>① 링크 보내기</b>: 학급 채팅·패들렛 등 선생님이 정한 곳에 붙여 넣으세요. 선생님이 열면 스테이션의 팀 보드에 들어가요.</p>
+    <div class="code" id="subLink"></div>
+    <p style="margin:8px 0 14px"><button class="btn sm accent" data-copy="subLink">링크 복사</button></p>
+    <p><b>② 코드 불러 주기</b>: 스테이션 화면의 <b>📥 제출 받기</b>에 이 코드를 붙여 넣어도 돼요.</p>
+    <div class="code" id="subCode"></div>
+    <p style="margin:8px 0 0"><button class="btn sm" data-copy="subCode">코드 복사</button>
+      <span class="sp"></span><button class="btn sm" id="subClose" style="float:right">닫기</button></p>
+  </div>
+</dialog>
+
+<dialog id="pyDlg">
+  <div class="in">
+    <h3>🐍 이 JOB이 실물에서 실행되는 파이썬 코드</h3>
+    <p class="dim" style="margin-top:0">스테이션은 아래 코드를 리눅스 안에서 실행해 진짜 로봇 팔을 움직여요. 8차시에 이 코드를 직접 고쳐 봅니다.</p>
+    <pre class="code" id="pyCode"></pre>
+    <p style="margin:10px 0 0"><button class="btn sm" data-copy="pyCode">복사</button> <button class="btn sm" id="pyClose" style="float:right">닫기</button></p>
+  </div>
+</dialog>
+
+<script type="module" src="web/team.mjs"></script>
+</body>
+</html>

@@ -67,7 +67,7 @@ try {
   // before booting: welcome, explorer, editor with Python highlighting
   await page.waitForSelector(".cm-editor .cm-line");
   const files = await page.$$eval("#files .file[data-path]", (els) => els.map((e) => e.dataset.path));
-  expect(files.filter((p) => p.startsWith("lessons/")).length === 18 && files.includes("my/hello.py"), `explorer: 15 lessons + so101.py + gpu.py + policy.py + my/hello.py (${files.length} files)`);
+  expect(files.filter((p) => p.startsWith("lessons/")).length === 19 && files.includes("my/hello.py"), `explorer: 15 lessons + so101.py + gpu.py + policy.py + jobkit.py + my/hello.py (${files.length} files)`);
   const colors = await page.$$eval(".cm-content span", (s) => new Set(s.map((e) => getComputedStyle(e).color)).size);
   expect(colors >= 4, `the editor highlights Python (${colors} token colours)`);
   expect(await page.isVisible("#welcome"), "a welcome card explains the steps before starting");
@@ -236,6 +236,45 @@ try {
   page.off("pageerror", onLabError);
   expect(/연결 실패/.test(lab.state) && /setup\.sh/.test(lab.howto) && lab.files >= 10 && /물리 서버/.test(lab.term) && !labErrors.length,
     `physics lab: loads with ${lab.files} files, explains the server, and reports a missing one (${labErrors.join("; ") || "no page errors"})`);
+
+  // the vocational course: the curriculum and the glossary link each other; a team builds the pick-and-place JOB on
+  // the twin, submits it as a link; the station receives it, checks, previews, runs it on the arm in Linux, judges
+  const proErrors = [];
+  const onProError = (e) => proErrors.push(e.message);
+  page.on("pageerror", onProError);
+  await page.goto(new URL("pro.html", BASE).href);
+  const pro = await page.evaluate(() => ({ units: document.querySelectorAll(".unit").length, words: document.querySelectorAll('.unit .words a[href^="words.html#"]').length }));
+  await page.goto(new URL("words.html#movl", BASE).href);
+  await page.fill("#q", "사이클");
+  const words = await page.evaluate(() => ({ count: document.getElementById("count").textContent, cards: document.querySelectorAll(".term").length }));
+  expect(pro.units === 10 && pro.words >= 50 && words.cards >= 3 && /\/ 6\d개/.test(words.count),
+    `course: 10 units with ${pro.words} glossary links; the glossary finds ${words.cards} terms for 사이클 (${words.count})`);
+  await page.goto(new URL("team.html?mission=pick", BASE).href);
+  await page.waitForFunction(() => window.webrobotTeam);
+  await page.selectOption("#team", "3팀");
+  await page.click("#exampleBtn"); await page.selectOption("#rate", "4"); await page.click("#runBtn");
+  await page.waitForFunction(() => !document.getElementById("result").hidden, null, { timeout: 60000 });
+  const teamRes = await page.textContent("#result");
+  await page.click("#submitBtn"); await page.waitForTimeout(300);
+  const link = await page.textContent("#subLink");
+  expect(/패드 위에/.test(teamRes) && /station\.html#job=WR1\./.test(link), `team workbench: the pick example lands the cube on the twin (${teamRes.trim()}), submit makes a link`);
+  await page.goto(link);
+  await page.waitForFunction(() => window.webrobotStation?.S.teams.find((t) => t.id === "3팀")?.program);
+  await page.click('.tcard[data-id="3팀"]');
+  await page.click("#previewBtn");
+  await page.waitForFunction(() => document.getElementById("f2").classList.contains("done"), null, { timeout: 60000 });
+  const runDisabledBefore = await page.$eval("#realRunBtn", (b) => b.disabled);
+  for (const c of await page.$$(".ok3")) await c.check();
+  await page.click("#simBtn");
+  await page.waitForFunction(() => !document.getElementById("realRunBtn").disabled, null, { timeout: 10 * 60_000 });
+  await page.click("#realRunBtn");
+  await page.waitForFunction(() => !document.getElementById("passBtn").disabled || /오류|정지/.test(document.getElementById("result").textContent), null, { timeout: 5 * 60_000 });
+  const f5 = await page.textContent("#f5msg");
+  await page.click("#passBtn");
+  const station = await page.evaluate(() => { const t = window.webrobotStation.S.teams.find((x) => x.id === "3팀"); return { results: t.results.map((r) => `${r.mode}:${r.ok}`), rank: document.getElementById("rank").textContent }; });
+  page.off("pageerror", onProError);
+  expect(runDisabledBefore && /3D 판정 성공/.test(f5) && station.results.join() === "preview:true,simarm:true" && /3팀/.test(station.rank) && !proErrors.length,
+    `robot station: received v1, previewed, ran on the arm in Linux (${f5.trim()}), judged, ranked (${station.results.join()}; ${proErrors.join("; ") || "no page errors"})`);
 } catch (e) {
   ok = false; log(`error: ${e.message}`);
   await page.screenshot({ path: "work/web-e2e-error.png" }).catch(() => {});

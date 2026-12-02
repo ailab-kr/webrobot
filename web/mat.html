@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>작업 매트 (A3 인쇄) · WebRobot 로봇 공정 실무</title>
+<meta name="description" content="SO-101 실습용 작업 매트: 3D 트윈과 같은 위치에 큐브 자리와 목표 패드를 실제 크기로 인쇄합니다 (A3 가로, 100%).">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+  @page { size: A3 landscape; margin: 0; }
+  body { margin: 0; font-family: "Pretendard Variable", Pretendard, system-ui, sans-serif; background: #e5e7eb; color: #0f172a; }
+  .help { max-width: 900px; margin: 24px auto; background: #fff; border-radius: 14px; padding: 18px 22px; }
+  .help h1 { margin: 0 0 6px; font-size: 24px; }
+  .help ol { margin: 8px 0 0; padding-left: 20px; line-height: 1.7; }
+  .help button { font: inherit; font-weight: 700; padding: 10px 18px; border-radius: 10px; border: 0; background: #facc15; cursor: pointer; margin-top: 10px; }
+  .sheet { width: 420mm; height: 297mm; background: #fff; margin: 0 auto 40px; box-shadow: 0 10px 40px rgba(0,0,0,.15); transform-origin: top center; }
+  .sheet svg { width: 420mm; height: 297mm; display: block; }
+  @media screen and (max-width: 1640px) { .sheet { zoom: .55; } }
+  @media print { body { background: #fff; } .help { display: none; } .sheet { margin: 0; box-shadow: none; zoom: 1 !important; } }
+</style>
+</head>
+<body>
+<div class="help">
+  <h1>🖨 작업 매트 인쇄 (A3 가로)</h1>
+  <ol>
+    <li>인쇄 설정: <b>용지 A3 · 가로 · 배율 100%(실제 크기)</b>, '페이지에 맞춤' 끄기. A3가 없으면 A4 두 장으로 나눠 인쇄해 가운데 선을 맞춰 붙이세요.</li>
+    <li>인쇄 후 아래쪽 <b>10 cm 눈금</b>을 자로 재어 정확한지 확인하세요.</li>
+    <li>로봇 받침을 놓고 <b>회전축(●)</b>이 표시 위에 오게, 로봇의 앞이 화살표(x+) 쪽을 보게 맞춘 뒤 테이프로 고정하세요.</li>
+    <li>큐브(2.4 cm)를 주황 칸에 놓으면 3D 트윈과 같은 자리가 됩니다. 파란 원이 목표 패드예요.</li>
+  </ol>
+  <button onclick="print()">인쇄하기</button>
+</div>
+<div class="sheet">
+  <svg viewBox="0 0 420 297" xmlns="http://www.w3.org/2000/svg" font-family="Pretendard Variable, sans-serif">
+    <!-- robot frame: origin (the pan axis) at (210, 268) mm; x forward = up the sheet, y left = left on the sheet; 1 unit = 1 mm -->
+    <g transform="translate(210 268)">
+      <!-- reach rings every 10 cm -->
+      <g fill="none" stroke="#cbd5e1" stroke-width=".5" stroke-dasharray="2 2">
+        <circle r="100"/><circle r="200"/><circle r="300"/>
+      </g>
+      <g font-size="4" fill="#94a3b8"><text x="2" y="-101">10 cm</text><text x="2" y="-201">20 cm</text></g>
+      <!-- axes -->
+      <line x1="0" y1="0" x2="0" y2="-230" stroke="#0f172a" stroke-width=".8"/>
+      <path d="M0 -236 l-3 7 h6 z" fill="#0f172a"/>
+      <text x="4" y="-228" font-size="6" font-weight="700">x+ (로봇 앞)</text>
+      <line x1="-180" y1="0" x2="180" y2="0" stroke="#0f172a" stroke-width=".5"/>
+      <text x="-178" y="-3" font-size="5">y+ (로봇 왼쪽)</text><text x="150" y="-3" font-size="5">y− (오른쪽)</text>
+      <!-- the base -->
+      <rect x="-50" y="-45" width="100" height="70" rx="6" fill="#f8fafc" stroke="#0f172a" stroke-width=".8" stroke-dasharray="3 2"/>
+      <text x="0" y="21" font-size="5.5" text-anchor="middle" fill="#475569">로봇 받침 자리 (대략)</text>
+      <circle r="4" fill="#0f172a"/><circle r="9" fill="none" stroke="#0f172a" stroke-width=".8"/>
+      <line x1="-14" y1="0" x2="14" y2="0" stroke="#0f172a" stroke-width=".5"/><line x1="0" y1="-14" x2="0" y2="14" stroke="#0f172a" stroke-width=".5"/>
+      <text x="12" y="10" font-size="5" font-weight="700">● 회전축을 여기에</text>
+      <!-- the cube at (14.1, 14.1) cm: sheet (-141, -141) -->
+      <g transform="translate(-141 -141)">
+        <rect x="-12" y="-12" width="24" height="24" fill="#fed7aa" stroke="#ea580c" stroke-width="1"/>
+        <line x1="-16" y1="0" x2="16" y2="0" stroke="#ea580c" stroke-width=".4"/><line x1="0" y1="-16" x2="0" y2="16" stroke="#ea580c" stroke-width=".4"/>
+        <text y="24" font-size="6" text-anchor="middle" font-weight="800" fill="#9a3412">큐브 자리</text>
+        <text y="31" font-size="4.5" text-anchor="middle" fill="#9a3412">x 14.1 · y 14.1 cm</text>
+      </g>
+      <!-- the pad at (14.1, -14.1) cm: sheet (141, -141), radius 2.8 cm -->
+      <g transform="translate(141 -141)">
+        <circle r="28" fill="#dbeafe" stroke="#2563eb" stroke-width="1"/>
+        <line x1="-6" y1="0" x2="6" y2="0" stroke="#2563eb" stroke-width=".5"/><line x1="0" y1="-6" x2="0" y2="6" stroke="#2563eb" stroke-width=".5"/>
+        <text y="38" font-size="6" text-anchor="middle" font-weight="800" fill="#1e40af">목표 패드</text>
+        <text y="45" font-size="4.5" text-anchor="middle" fill="#1e40af">x 14.1 · y −14.1 cm · 반지름 2.8 cm</text>
+      </g>
+      <!-- M1 balls (in the air): their floor points -->
+      <g font-size="4.5" fill="#15803d">
+        <g transform="translate(-100 -240)"><circle r="3" fill="none" stroke="#16a34a"/><text x="5" y="1.5">공1 아래 (높이 14 cm)</text></g>
+        <g transform="translate(90 -260)"><circle r="3" fill="none" stroke="#16a34a"/><text x="5" y="1.5">공2 아래 (높이 20 cm)</text></g>
+        <g transform="translate(-20 -170)"><circle r="3" fill="none" stroke="#16a34a"/><text x="-5" y="1.5" text-anchor="end">공3 아래 (높이 30 cm)</text></g>
+      </g>
+    </g>
+    <!-- title, ruler -->
+    <text x="14" y="14" font-size="8" font-weight="900">WebRobot 작업 매트 · SO-101</text>
+    <text x="14" y="21" font-size="4.2" fill="#475569">로봇 공정 실무 · 3D 디지털 트윈과 같은 좌표 (1 : 1, A3 가로 100%)</text>
+    <g transform="translate(300 284)">
+      <rect x="0" y="-4" width="100" height="4" fill="#0f172a"/><rect x="10" y="-4" width="10" height="4" fill="#fff"/><rect x="30" y="-4" width="10" height="4" fill="#fff"/><rect x="50" y="-4" width="10" height="4" fill="#fff"/><rect x="70" y="-4" width="10" height="4" fill="#fff"/><rect x="90" y="-4" width="10" height="4" fill="#fff"/>
+      <rect x="0" y="-4" width="100" height="4" fill="none" stroke="#0f172a" stroke-width=".4"/>
+      <text x="0" y="6" font-size="4.5">0</text><text x="96" y="6" font-size="4.5">10 cm</text>
+      <text x="0" y="-8" font-size="4.5" fill="#475569">자로 재어 10 cm인지 확인</text>
+    </g>
+    <text x="14" y="288" font-size="4.5" fill="#b45309" font-weight="700">⚠ 실행 중에는 로봇 반경(약 45 cm) 안에 손을 넣지 마세요.</text>
+  </svg>
+</div>
+</body>
+</html>

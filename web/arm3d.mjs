@@ -287,11 +287,16 @@ export function createArm3D(container, opts = {}) {
 
   // the cube: picked up when the jaws close on it, dropped (and it falls) when they open
   const v = new THREE.Vector3(), cubeWorld = new THREE.Vector3();
+  let lastOpening = 0;
   function updateCube(dt) {
-    const opening = shown[5];
+    const opening = shown[5], before = lastOpening;
+    lastOpening = opening;
     grasp.getWorldPosition(v);
     cube.getWorldPosition(cubeWorld);
-    if (!cubeState.held && !cubeState.falling && opening < CONTACT_DEG + 3 && opening > CONTACT_DEG - 12 && v.distanceTo(cubeWorld) < 3.0) {   // the open jaws' gap reaches ~2 cm past the tip
+    // closing onto the cube: the opening is in the window now, or went through it since the last frame (a slow
+    // computer, or a fast program, can skip it in one frame)
+    const closing = opening < CONTACT_DEG + 3 && (opening > CONTACT_DEG - 12 || before >= CONTACT_DEG + 3);
+    if (!cubeState.held && !cubeState.falling && closing && v.distanceTo(cubeWorld) < 3.0) {   // the open jaws' gap reaches ~2 cm past the tip
       grasp.attach(cube); cubeState.held = true; return true;
     }
     if (cubeState.held && opening > CONTACT_DEG + 5) {
