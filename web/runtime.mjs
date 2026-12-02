@@ -10,7 +10,7 @@ import { FeetechBus } from "../src/bus-client.mjs";
 import { guestWriteScripts } from "./guest-files.mjs";
 
 // Printed at every start, so a screenshot tells which version ran (a browser may keep an older copy for a while).
-export const VERSION = "v2026.12.03-a";
+export const VERSION = "v2026.12.03-b";
 import { LESSON_FILES } from "./workspace.mjs";
 
 // Paths relative to this module, so the pages work from any directory (a dev server, GitHub Pages, a USB stick).
@@ -186,11 +186,14 @@ export function createRuntime(hooks = {}) {
   // "serial2": two SO-101 arms, the follower first (/dev/ttyACM0) and the leader later (/dev/ttyACM1, connectLeader).
   // bufferSize: the browser's receive buffer. At 1 Mbps a busy page lets 4 KB overflow (a BufferOverrunError, the
   // reply lost); 64 KB rides out a long pause.
-  async function openRobot(src, baud) {
+  // granted: started without a click (the MCP link): take a port this site was allowed before, as the chooser needs one
+  async function openRobot(src, baud, granted) {
     if (src === "serial2") return openTwoArms();
     if (src === "serial" || src === "device") {
       if (!("serial" in navigator)) throw new Error("이 브라우저에는 Web Serial이 없습니다(Chrome·Edge 필요, HTTPS 또는 localhost 주소).");
-      const p = await navigator.serial.requestPort();
+      const known = granted ? (await navigator.serial.getPorts())[0] : null;
+      if (granted && !known) throw new Error("이 브라우저가 아직 허용한 USB 포트가 없습니다: 처음 한 번은 페이지에서 직접 '시작하기'를 눌러 포트를 골라 주세요.");
+      const p = known ?? await navigator.serial.requestPort();
       await openPort(p, src === "device" ? Number(baud) : 1_000_000);
       watchUsb();
       return p;
@@ -353,13 +356,13 @@ export function createRuntime(hooks = {}) {
   };
 
   // opts.port: a port the page made itself (the physics lab's PhysicsSerialPort), opened here
-  async function doBoot(src, { baud = 115200, port } = {}) {
+  async function doBoot(src, { baud = 115200, port, granted = false } = {}) {
     let installed = false, begun = false;
     const P = H.progress;
     try {
       H.state("로봇 연결 중", "warn");
       if (port) { await port.open(); rt.port = port; }
-      else rt.port = await openRobot(src, baud);     // Web Serial asks for the device here, on the click (no await before it)
+      else rt.port = await openRobot(src, baud, granted);   // Web Serial asks for the device here, on the click (no await before it)
       H.connected();
       P.begin(); begun = true; P.start("robot");
       H.say(`WebRobot ${VERSION} · 장치: ${{ serial: "SO-101 (Web Serial)", serial2: "SO-101 팔로워 (Web Serial)", device: `USB 시리얼 장치 ${baud} bps`, sim: "시뮬레이터 SO-101", physics: "물리 시뮬레이션 SO-101 (Genesis)" }[src] ?? src} (USB ${JSON.stringify(rt.port.getInfo?.() ?? {})})`);

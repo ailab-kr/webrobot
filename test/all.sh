@@ -21,3 +21,5 @@ echo "== lessons (guest/lessons against the simulator, under Node)"
 timeout 900 node test/lessons.e2e.mjs 2>&1 | grep -E 'ok  |FAIL|PASS|skip'
 echo "== web (headless Chromium: 3D view, lessons, editor, stop)"
 timeout 1500 node test/web.e2e.mjs 2>&1 | grep -E 'ok  |FAIL|PASS|cube at|boot \+|error'
+echo "== MCP link (an MCP client drives the page through tools/webrobot-mcp.mjs)"
+timeout 600 node test/mcp.e2e.mjs 2>&1 | grep -E 'ok  |FAIL|PASS|error'

@@ -102,6 +102,36 @@ npm start                      # http://localhost:8090/
 
 페이지 옵션: `?net`은 리눅스에 네트워크를 줍니다(`pip install`용). `?wisp=wss://…`는 Wisp 프록시를 고르고, `?debian`은 기본 Debian으로 부팅합니다.
 
+### Claude Code가 페이지를 다루게 하기 (MCP)
+
+`tools/webrobot-mcp.mjs`는 MCP 서버입니다. Claude Code 같은 MCP 클라이언트가 브라우저에 열린 WebRobot 페이지를 직접 다루게 합니다. 다룰 수 있는 것은 리눅스 시작, 레슨과 내 파일 실행, 터미널 명령, 관절 읽기, 3D 화면 캡처, 파일 쓰기입니다.
+
+```
+Claude Code ──stdio(MCP)──▶ tools/webrobot-mcp.mjs ──WebSocket ws://127.0.0.1:8765──▶ app.html#mcp=PORT:TOKEN
+```
+
+1. 한 번만 등록합니다(저장소를 받은 위치로 경로를 바꾸세요). 의존성은 없고 Node 18 이상이면 됩니다.
+   ```sh
+   claude mcp add -s user webrobot -- node /경로/webrobot/tools/webrobot-mcp.mjs
+   ```
+2. Claude Code에 "WebRobot 링크 줘"라고 하면 `link` 도구가 페이지 주소(`…/app.html#mcp=8765:토큰`)를 알려 줍니다. 그 주소를 **같은 PC의 크롬**에서 엽니다.
+3. 페이지 오른쪽 아래에 "🤖 Claude Code 연결됨" 배지가 뜨면 연결된 것입니다. **끊기** 버튼으로 언제든 끊을 수 있습니다.
+
+| 도구 | 하는 일 |
+|---|---|
+| `link` | 열 주소, 연결 상태 |
+| `status` | 버전, 장치, 리눅스·실행 상태, 보정 값, 관절(원래 스텝과 3D 각도) |
+| `boot` | `sim`, `serial`, `serial2`로 시작. 실제 팔은 이 브라우저가 전에 허용한 USB 포트만 열 수 있어서, 처음 한 번은 페이지에서 직접 눌러야 합니다 |
+| `run_file`, `run_command`, `shell`, `stop` | 파일 실행, 터미널 명령, 조용한 명령, 정지. 오래 걸리면 `wait_seconds` 뒤에 출력을 먼저 돌려주고 프로그램은 계속 돕니다 |
+| `read_joints` | 지금 관절을 읽습니다. 토크는 건드리지 않고 3D 화면도 갱신합니다 |
+| `screenshot` | 3D 화면 PNG (`work`, `top`, `front`, `side`) |
+| `read_terminal`, `list_files`, `read_file`, `write_file`, `open_file` | 터미널, 작업 공간 파일 |
+
+안전장치:
+- **실제 팔에서는 허용을 받아야 실행합니다.** `run_file`, `run_command`, `shell`은 실행하기 전에 페이지 위쪽에 **허용 / 거절** 창을 띄웁니다. 2분 동안 답이 없으면 거절로 봅니다. 시뮬레이터에서는 묻지 않습니다.
+- **연결 범위를 좁혀 둡니다.** 서버는 `127.0.0.1`에서만 기다립니다. 공개 사이트와 localhost에서 온 페이지만 받고, 토큰이 맞아야 연결됩니다. 토큰은 `~/.webrobot/mcp-token`에 저장되고 `#` 뒤에 있어서 웹 서버로 전송되지 않습니다.
+- 환경 변수: `WEBROBOT_MCP_PORT`(기본 8765), `WEBROBOT_MCP_URL`(`link`가 알려 줄 페이지), `WEBROBOT_MCP_ORIGINS`(추가로 허용할 사이트).
+
 시험:
 
 ```sh

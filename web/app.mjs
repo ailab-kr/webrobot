@@ -30,7 +30,9 @@ function print(text, color) {
   } else span.textContent = text;
   term.append(span);
   if (atEnd) term.scrollTop = term.scrollHeight;
+  mcpApp.onPrint?.(text);
 }
+const mcpApp = {};          // the MCP link's hooks (mcp-link.mjs), filled at the end when the link is on
 const say = (m) => print(`\n▶ ${m}\n`, "#58a6ff");
 $("clearTerm").onclick = () => { term.textContent = ""; };
 
@@ -258,11 +260,12 @@ function renderLessonCard() {
 }
 $("lessonToggle").onclick = () => { store.set("webrobot.showCard", $("lessonCard").hidden); renderLessonCard(); };
 
-function openFile(p, { errorLine } = {}) {
+function openFile(p, { errorLine, reload } = {}) {
   if (!ws.exists(p)) return;
   if (!ws.openTabs.includes(p)) ws.openTabs.push(p);
   ws.active = p; ws.save();
   editor?.open(p, ws.read(p));
+  if (reload) editor?.reset(p, ws.read(p));      // the text changed outside the editor (the MCP link wrote it)
   renderTabs(); renderExplorer(); renderLessonCard(); updateSaved();
   if (errorLine) editor?.gotoError(errorLine);
 }
@@ -348,15 +351,18 @@ $("helpBtn").onclick = () => $("helpDialog").showModal();
 const stop = () => rt.stop();
 $("stopFile").onclick = stop;
 
-async function runFile() {
-  if (rt.busy) return;
+// path: a file to open and run (the MCP link); approved: the person already allowed it (the link asked)
+async function runFile(path, { approved = false } = {}) {
+  if (rt.busy) return null;
+  if (path) openFile(path);
   const p = ws.active;
+  const refuse = (m) => { say(m); throw new Error(m); };
   if (!p) return say("실행할 파일을 탐색기에서 여세요.");
-  if (!(await boot())) return;
-  if (rt.source === "device") return say("기타 장치 모드에서는 레슨 대신 터미널에서 직접 실행하세요. 예: cd ~/ws/my && python3 파일.py");
+  if (!(await boot())) return null;
+  if (rt.source === "device") return refuse("기타 장치 모드에서는 레슨 대신 터미널에서 직접 실행하세요. 예: cd ~/ws/my && python3 파일.py");
   const l = lessonOf(p), real = rt.source === "serial" || rt.source === "serial2";
-  if (l?.needs === "lerobot" && !rt.hasLeRobot) return say("이 레슨은 WebRobot 이미지(LeRobot 포함)에서만 실행됩니다.");
-  if (real && (l ? l.moves : true) && !confirm("실제 로봇팔이 움직일 수 있습니다. 각 관절은 시작 자세에서 최대 ±25°까지만, 절반 속도로 움직이고 끝나면 처음 자세로 돌아가 힘을 풉니다.\n\n팔 주변을 비웠나요?")) return;
+  if (l?.needs === "lerobot" && !rt.hasLeRobot) return refuse("이 레슨은 WebRobot 이미지(LeRobot 포함)에서만 실행됩니다.");
+  if (real && !approved && (l ? l.moves : true) && !confirm("실제 로봇팔이 움직일 수 있습니다. 각 관절은 시작 자세에서 최대 ±25°까지만, 절반 속도로 움직이고 끝나면 처음 자세로 돌아가 힘을 풉니다.\n\n팔 주변을 비웠나요?")) return null;
   editor?.clearError();
   view?.clearTrail(); view?.clearCloud(); view?.setTargets([]); showBanner("");
   view?.setTrailMode("fade");                                              // each run draws its own path
@@ -372,8 +378,9 @@ async function runFile() {
   if (!ok && !stopped) {
     if (errAt) { print(`\n↑ 오류 위치: ${errAt.path} ${errAt.line}번째 줄 (빨간 링크를 누르면 이동)\n`, "#ff7b72"); if (errAt.path === ws.active) editor?.gotoError(errAt.line); }
   }
+  return { ok, code, stopped, errAt };
 }
-$("runFile").onclick = runFile;
+$("runFile").onclick = () => runFile().catch(() => {});
 
 // the command line: history with ↑/↓, run in the guest from ~/ws
 const history = store.get("webrobot.history", []);
@@ -397,7 +404,7 @@ $("cmd").onsubmit = async (e) => {
 // global shortcuts (the editor has its own for when it has the focus)
 document.addEventListener("keydown", (e) => {
   if (e.defaultPrevented) return;              // the editor handled it
-  if (e.key === "F5" && !e.shiftKey) { e.preventDefault(); runFile(); }
+  if (e.key === "F5" && !e.shiftKey) { e.preventDefault(); runFile().catch(() => {}); }
   else if (e.key === "F5" && e.shiftKey) { e.preventDefault(); stop(); }
 });
 
@@ -411,14 +418,16 @@ $("source").onchange = () => {
 $("source").onchange();
 
 // Connect the device and boot Linux (runtime.mjs); the page's part is the buttons and what they say.
-async function boot() {
+// source: given by the MCP link (no click): a real arm then opens a port this site was allowed before
+async function boot(source) {
   if (rt.booting) return rt.booting;          // first: rt.vm is set halfway through a boot
   if (rt.vm) return true;
+  if (source) { $("source").value = source; $("source").onchange(); }
   $("boot").disabled = true; $("source").disabled = true; $("welcomeStart").disabled = true;
   $("runFile").disabled = true; $("runFile").textContent = "⏳ 준비 중";      // ▶ waits for the boot it started
   const src = $("source").value;
   if (src === "serial2") say("두 팔 모드: 이 사이트에 허용된(Paired) 두 포트를 함께 열고, 모터 전압으로 리더·팔로워를 구분합니다. 처음 쓰는 PC에서는 포트 선택 창이 뜨니 팔 하나씩 고르세요.");
-  const ok = await rt.boot(src, { baud: $("baud").value });
+  const ok = await rt.boot(src, { baud: $("baud").value, granted: !!source });
   if (ok) {
     $("boot").textContent = "✓ 연결됨";
     $("line").disabled = false; $("cmd").querySelector("button").disabled = false;
@@ -436,7 +445,7 @@ async function boot() {
   $("runFile").disabled = false; $("runFile").textContent = "▶ 실행";
   return ok;
 }
-$("boot").onclick = () => boot();
+$("boot").onclick = () => boot(null);
 // ---- 🧠 GPU 학습: demonstrations (lesson 14) -> the classroom GPU server (arena server, "learn") -> ~/ws/models ----
 const LEARN_KEY = "webrobot.learn.server";
 $("learnServer").value = new URLSearchParams(location.search).get("learn") || localStorage.getItem(LEARN_KEY) || localStorage.getItem("webrobot.arena.server") || "";
@@ -519,7 +528,7 @@ $("leaderBtn").onclick = async () => {
     if (!/No port selected/.test(String(e))) say(`리더 팔: ${e.message}`);
   }
 };
-$("welcomeStart").onclick = () => boot();
+$("welcomeStart").onclick = () => boot(null);
 
 // ---- start: load the workspace and the editor ------------------------------------------------------------------
 state("대기");
@@ -536,7 +545,7 @@ try {
       if (wasEdited !== ws.edited(p)) { renderTabs(); renderExplorer(); renderLessonCard(); }
       updateSaved();
     },
-    onRun: runFile, onStop: stop,
+    onRun: () => runFile().catch(() => {}), onStop: stop,
     onCursor: (line, col) => { $("sbCursor").textContent = `줄 ${line}, 칸 ${col}`; },
   });
   window.webrobotEditor = editor;
@@ -546,3 +555,10 @@ try {
 // ?lesson=N (from the student guide, learn.html): open lesson N
 const asked = LESSONS[Number(params.get("lesson")) - 1];
 openFile(asked ? `lessons/${asked.file}` : ws.active ?? ws.openTabs[0]);
+
+// #mcp=PORT:TOKEN: an MCP client (Claude Code with tools/webrobot-mcp.mjs) may drive this page
+if (/mcp=/.test(location.hash) || sessionStorage.getItem("webrobot.mcp")) {
+  const { startMcpLink } = await import("./mcp-link.mjs");
+  Object.assign(mcpApp, { rt, ws, term, getView: () => view, showBanner, openFile, runFile, boot: (src) => boot(src) });
+  window.webrobotMcp = startMcpLink(mcpApp);
+}
