@@ -32,30 +32,41 @@ const pose = (arm, deg = {}) => {          // put an arm in the L pose plus some
 pose("follower"); pose("leader");
 
 const sh = (cmd, env = "") => vm.spawn("sh", ["-c", `cd /tmp && ${env} PYTHONPATH=/work/lessons ${cmd} 2>&1`], { pty: false, user: "user" });
-const p = await sh("python3 /work/lessons/13_calibrate.py", "WEBROBOT_REAL=1 CAL_FAST=1 HOME=/tmp/calhome");
-let arm = null, out = "";
 const JOINT_ID = { shoulder_pan: 1, shoulder_lift: 2, elbow_flex: 3, wrist_flex: 4, gripper: 6 };
-const reader = p.stdout.getReader(), dec = new TextDecoder();
-for (;;) {
-  const { value, done } = await reader.read();
-  if (done) break;
-  const text = dec.decode(value, { stream: true });
-  out += text;
-  for (const line of text.split("\n")) {
-    if (/팔로워 팔 \(/.test(line)) arm = "follower";
-    if (/리더 팔 \(/.test(line)) arm = "leader";
-    const m = line.match(/^\s+(\w+): /);
-    if (m && JOINT_ID[m[1]]) setTimeout(() => pose(arm, { [JOINT_ID[m[1]]]: 30 }), 300);   // move it the "+" way
-    if (/다시 L자 자세로/.test(line)) pose(arm);
-    if (/초 동안 모든 관절을 끝에서 끝까지/.test(line)) {                                     // sweep every joint
-      setTimeout(() => pose(arm, { 1: 90, 2: 80, 3: 70, 4: 80, 5: 120, 6: 40 }), 1000);
-      setTimeout(() => pose(arm, { 1: -90, 2: -80, 3: -70, 4: -80, 5: -120, 6: -5 }), 3000);
-      setTimeout(() => pose(arm), 5000);
+// the person: holds the reference pose, moves each joint the "+" way and back, then sweeps the ranges
+// (`low`: the far end of the sweep below the reference; 0 = the reference is at that end, as in the folded pose)
+async function wizard(home, low = { 1: -90, 2: -80, 3: -70, 4: -80, 5: -120, 6: -5 }) {
+  const p = await sh("python3 /work/lessons/13_calibrate.py", `WEBROBOT_REAL=1 CAL_FAST=1 HOME=${home}`);
+  let arm = null, out = "";
+  const reader = p.stdout.getReader(), dec = new TextDecoder();
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    const text = dec.decode(value, { stream: true });
+    out += text;
+    for (const line of text.split("\n")) {
+      if (/팔로워 팔 \(/.test(line)) arm = "follower";
+      if (/리더 팔 \(/.test(line)) arm = "leader";
+      const m = line.match(/^\s+(\w+): /);
+      if (m && JOINT_ID[m[1]]) setTimeout(() => pose(arm, { [JOINT_ID[m[1]]]: 30 }), 300);   // move it the "+" way
+      if (/다시 L자 자세로/.test(line)) pose(arm);
+      if (/초 동안 모든 관절을 끝에서 끝까지/.test(line)) {                                     // sweep every joint
+        setTimeout(() => pose(arm, { 1: 90, 2: 80, 3: 70, 4: 80, 5: 120, 6: 40 }), 1000);
+        setTimeout(() => pose(arm, low), 3000);
+        setTimeout(() => pose(arm), 5000);
+      }
     }
   }
+  return out;
 }
+const out = await wizard("/tmp/calhome");
 console.log(out.trim().split("\n").filter((l) => /보정 끝|elbow_flex|!|시간이/.test(l)).join("\n"));
 const saved = /보정 끝!/.test(out);
+
+// a reference taken at the end of the lift and elbow ranges (the folded rest pose): nothing is saved
+const bad = await wizard("/tmp/calbad", { 1: -90, 2: 0, 3: 0, 4: -80, 5: -120, 6: -5 });
+const refused = /저장하지 않았어요: shoulder_lift, elbow_flex/.test(bad) && !/보정 끝!/.test(bad);
+console.log(`folded reference: ${refused ? "refused, not saved" : "NOT refused"}`);
 
 // after calibration: read the follower in the L pose and with its elbow at +20 (its own way round)
 pose("follower", { 3: 20 });
@@ -77,6 +88,6 @@ const wantPan = BUILD.follower.zero + 30 * D;
 const teleOk = /같은 각도로 움직입니다/.test(t.stdout) && Math.abs(fPanMax - wantPan) < 15;
 console.log(`teleop: follower pan goal reached ${fPanMax} (want about ${Math.round(wantPan)})`);
 
-const ok = saved && readOk && teleOk;
+const ok = saved && refused && readOk && teleOk;
 console.log(ok ? "PASS" : "FAIL");
 process.exit(ok ? 0 : 1);
