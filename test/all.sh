@@ -10,6 +10,7 @@ echo "== bridge (Debian in unkernel under Node)"
 timeout 600 node test/bridge.e2e.mjs 2>&1 | grep -E 'setup|loop_hz|sync_read_ok|PASS|FAIL'
 echo "== safety (wave.py on an arm away from the middle)"
 timeout 600 node test/wave.safety.e2e.mjs 2>&1 | grep -E 'ok  |FAIL|PASS|wave.py'
+timeout 600 node test/clamp.e2e.mjs 2>&1 | grep -E 'PASS|FAIL'
 echo "== real-arm paths (a serial port that fails now and then; two arms; calibration by hand)"
 timeout 600 node test/bridge.faults.e2e.mjs 2>&1 | grep -E 'PASS|FAIL'
 FAULT_EVERY=50 timeout 600 node test/teleop.e2e.mjs 2>&1 | grep -E 'teleop|exit|PASS|FAIL'

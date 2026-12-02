@@ -10,7 +10,7 @@ export const BROADCAST = 0xfe;
 // STS3215 control table: the registers LeRobot's FeetechMotorsBus uses (address, size in bytes).
 export const STS = {
   Model_Number: [3, 2], ID: [5, 1], Baud_Rate: [6, 1], Return_Delay_Time: [7, 1],
-  Min_Position_Limit: [9, 2], Max_Position_Limit: [11, 2], P_Coefficient: [21, 1], D_Coefficient: [22, 1],
+  Min_Position_Limit: [9, 2], Max_Position_Limit: [11, 2], Max_Torque_Limit: [16, 2], P_Coefficient: [21, 1], D_Coefficient: [22, 1],
   I_Coefficient: [23, 1], Homing_Offset: [31, 2], Operating_Mode: [33, 1], Torque_Enable: [40, 1],
   Acceleration: [41, 1], Goal_Position: [42, 2], Goal_Time: [44, 2], Goal_Velocity: [46, 2], Torque_Limit: [48, 2],
   Lock: [55, 1], Present_Position: [56, 2], Present_Velocity: [58, 2], Present_Load: [60, 2],

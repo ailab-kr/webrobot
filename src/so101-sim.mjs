@@ -12,6 +12,7 @@ class Servo {
     const put = (reg, v) => { const [a, n] = STS[reg]; for (let k = 0; k < n; k++) this.mem[a + k] = (v >> (8 * k)) & 0xff; };
     put("Model_Number", STS3215_MODEL); put("ID", id); put("Baud_Rate", 0); put("Return_Delay_Time", 0);
     put("Min_Position_Limit", 0); put("Max_Position_Limit", 4095); put("P_Coefficient", 32); put("Torque_Limit", 1000);
+    put("Max_Torque_Limit", 1000);
     put("Present_Voltage", 74); put("Present_Temperature", 31); put("Lock", 1);
     this.pos = 2048; this.put = put;
     put("Present_Position", this.pos); put("Goal_Position", this.pos);
