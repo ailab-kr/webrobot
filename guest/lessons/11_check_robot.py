@@ -1,6 +1,6 @@
 # Lesson 11: check the robot. For each connected arm (/dev/ttyACM0 = follower, /dev/ttyACM1 = leader) it finds the
 # motors, reads voltage and temperature and the settings that can stop a motor, times 100 reads, opens the
-# follower's shoulder 5 degrees and back (the only move), and asks you to move the arm by hand so you can see which
+# follower's shoulder 10 degrees each way and back (the only move), and asks you to move the arm by hand so you can see which
 # USB port is which arm. Copy the report at the end when you ask for help.
 import os
 import time
@@ -14,7 +14,8 @@ ERRORS = {1: "전압 이상 (전원 어댑터 확인)", 2: "각도 센서 이상
 report = []
 
 
-REGS = [("모드", 33, 1), ("토크", 40, 1), ("P", 21, 1), ("최대토크", 16, 2), ("토크제한", 48, 2), ("가속", 41, 1),
+REGS = [("응답지연", 7, 1), ("응답", 8, 1), ("방향", 18, 1), ("불감CW", 26, 1), ("불감CCW", 27, 1), ("D", 22, 1),
+        ("I", 23, 1), ("모드", 33, 1), ("토크", 40, 1), ("P", 21, 1), ("최대토크", 16, 2), ("토크제한", 48, 2), ("가속", 41, 1),
         ("목표시간", 44, 2), ("목표속도", 46, 2), ("최소", 9, 2), ("최대", 11, 2), ("오프셋", 31, 2), ("목표", 42, 2),
         ("현재", 56, 2)]
 
@@ -30,9 +31,13 @@ def dump(port, pk, ids):
         print(f"   ID {i}:  " + " ".join(row))
 
 
-def nudge(port, pk, i, sync, steps=57):
-    """Turn motor i on, ask it to move about 5 degrees and back (one motor's write, or a sync write like the
-    lessons use), and say whether it really moved."""
+LOAD = 60
+
+
+def nudge(port, pk, i, sync, steps=114):
+    """Turn motor i on and ask it to go about 10 degrees one way, back, the other way and back (one motor's write,
+    or a sync write like the lessons use). Prints where it was and how hard it pushed every 0.2 s, and says
+    whether it got to each goal."""
     def goal(v):
         if sync:
             w = scs.GroupSyncWrite(port, pk, GOAL, 2)
@@ -40,28 +45,37 @@ def nudge(port, pk, i, sync, steps=57):
             w.txPacket()
         else:
             pk.write2ByteTxRx(port, i, GOAL, v)
+
+    def load():
+        v, c, _ = pk.read2ByteTxRx(port, i, LOAD)        # 0.1 % of full torque; bit 10 is the direction
+        return ((-1 if v & 0x400 else 1) * (v & 0x3FF) // 10) if c == scs.COMM_SUCCESS else None
+
     how = "동시 쓰기(레슨 방식)" if sync else "모터 하나에 쓰기"
     p0, c, _ = pk.read2ByteTxRx(port, i, PRESENT)
     if c != scs.COMM_SUCCESS:
         print(f"  {how}: ! 위치를 읽지 못했어요")
         return False
+    print(f"  {how}  (위치 · 힘%, 0.2초마다)")
     goal(p0)                                             # goal = here first: no jump when torque comes on
     _, err = pk.write1ByteTxRx(port, i, TORQUE, 1)
-    goal(p0 + steps)
-    time.sleep(1.0)
-    p1, _, err1 = pk.read2ByteTxRx(port, i, PRESENT)
-    g1, _, _ = pk.read2ByteTxRx(port, i, GOAL)
-    goal(p0)
-    time.sleep(1.0)
+    reached, errs = [], err or 0
+    for target in (p0 + steps, p0, p0 - steps, p0):
+        goal(target)
+        trace = []
+        for _ in range(7):
+            time.sleep(0.2)
+            p, _, e = pk.read2ByteTxRx(port, i, PRESENT)
+            errs |= e or 0
+            trace.append(f"{p}·{load()}")
+        g, _, _ = pk.read2ByteTxRx(port, i, GOAL)
+        ok = abs(p - target) <= 23                       # within 2 degrees
+        reached.append(ok)
+        print(f"    목표 {target} (모터가 받은 목표 {g}): " + " ".join(trace) + ("  도착" if ok else "  ! 못 감"))
     pk.write1ByteTxRx(port, i, TORQUE, 0)
-    moved = abs(p1 - p0) * 360 / 4096
-    ok = moved > 2
-    print(f"  {how}: 목표 {p0}→{p0 + steps} (모터가 받은 목표 {g1}), 위치 {p0}→{p1} = {moved:.1f}°"
-          + ("   정상" if ok else "   ! 움직이지 않음"))
-    bits = [txt for bit, txt in ERRORS.items() if ((err or 0) | (err1 or 0)) & bit]
+    bits = [txt for bit, txt in ERRORS.items() if errs & bit]
     if bits:
         print("  ! 모터가 알린 오류:", ", ".join(bits))
-    return ok
+    return all(reached)
 
 
 def check(dev, role):
@@ -130,7 +144,7 @@ def check(dev, role):
             report.append(f"{role} 설정 이상: " + " / ".join(odd))
         dump(port, pk, sorted(found))
         if role == "팔로워" and 1 in found:
-            print("움직임 시험: 어깨 회전(모터 1)을 5°만 돌렸다 돌아옵니다. 팔 주변을 비워 주세요...")
+            print("움직임 시험: 어깨 회전(모터 1)을 10°씩 양쪽으로 돌렸다 돌아옵니다. 팔 주변을 비워 주세요...")
             one, both = nudge(port, pk, 1, sync=False), nudge(port, pk, 1, sync=True)
             moves = one and both
             if not one and not both:
