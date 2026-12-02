@@ -28,6 +28,7 @@ On a real arm (the page sets WEBROBOT_REAL=1) it moves at half speed, and:
 import json
 import math
 import os
+import signal          # imported here, not in __exit__: parking and torque-off must not depend on reading a file then
 import sys
 import time
 
@@ -258,7 +259,6 @@ class Arm:
     def __exit__(self, *exc):
         # parking must finish even if ■ is pressed again: a second SIGINT here would leave the arm half way
         # with its torque about to go off
-        import signal
         try:
             signal.signal(signal.SIGINT, signal.SIG_IGN)
         except ValueError:                       # not the main thread: nothing to do
