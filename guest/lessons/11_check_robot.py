@@ -1,6 +1,7 @@
-# Lesson 11: check the robot. Nothing moves: for each connected arm (/dev/ttyACM0 = follower, /dev/ttyACM1 =
-# leader) it finds the motors, reads voltage and temperature, times 100 reads, and asks you to move the arm by hand
-# so you can see which USB port is which arm. Copy the report at the end when you ask for help.
+# Lesson 11: check the robot. For each connected arm (/dev/ttyACM0 = follower, /dev/ttyACM1 = leader) it finds the
+# motors, reads voltage and temperature and the settings that can stop a motor, times 100 reads, opens the
+# follower's shoulder 5 degrees and back (the only move), and asks you to move the arm by hand so you can see which
+# USB port is which arm. Copy the report at the end when you ask for help.
 import os
 import time
 
@@ -8,7 +9,59 @@ import scservo_sdk as scs
 from so101 import FOLLOWER, LEADER, JOINTS, PRESENT, to_deg
 
 VOLTAGE, TEMPERATURE = 62, 63          # STS3215 memory: present voltage (0.1 V), temperature (deg C)
+MAX_TORQUE, MODE, TORQUE, TORQUE_LIMIT, GOAL = 16, 33, 40, 48, 42
+ERRORS = {1: "전압 이상 (전원 어댑터 확인)", 2: "각도 센서 이상", 4: "과열", 8: "과전류", 32: "과부하"}
 report = []
+
+
+REGS = [("모드", 33, 1), ("토크", 40, 1), ("P", 21, 1), ("최대토크", 16, 2), ("토크제한", 48, 2), ("가속", 41, 1),
+        ("목표시간", 44, 2), ("목표속도", 46, 2), ("최소", 9, 2), ("최대", 11, 2), ("오프셋", 31, 2), ("목표", 42, 2),
+        ("현재", 56, 2)]
+
+
+def dump(port, pk, ids):
+    """The registers that decide whether a motor follows a goal, one row per motor (for asking for help)."""
+    print("레지스터: " + " ".join(f"{n:>5}" for n, _, _ in REGS))
+    for i in ids:
+        row = []
+        for _, addr, size in REGS:
+            v, c, _ = (pk.read1ByteTxRx if size == 1 else pk.read2ByteTxRx)(port, i, addr)
+            row.append(f"{v:>5}" if c == scs.COMM_SUCCESS else "    ?")
+        print(f"   ID {i}:  " + " ".join(row))
+
+
+def nudge(port, pk, i, sync, steps=57):
+    """Turn motor i on, ask it to move about 5 degrees and back (one motor's write, or a sync write like the
+    lessons use), and say whether it really moved."""
+    def goal(v):
+        if sync:
+            w = scs.GroupSyncWrite(port, pk, GOAL, 2)
+            w.addParam(i, [scs.SCS_LOBYTE(v), scs.SCS_HIBYTE(v)])
+            w.txPacket()
+        else:
+            pk.write2ByteTxRx(port, i, GOAL, v)
+    how = "동시 쓰기(레슨 방식)" if sync else "모터 하나에 쓰기"
+    p0, c, _ = pk.read2ByteTxRx(port, i, PRESENT)
+    if c != scs.COMM_SUCCESS:
+        print(f"  {how}: ! 위치를 읽지 못했어요")
+        return False
+    goal(p0)                                             # goal = here first: no jump when torque comes on
+    _, err = pk.write1ByteTxRx(port, i, TORQUE, 1)
+    goal(p0 + steps)
+    time.sleep(1.0)
+    p1, _, err1 = pk.read2ByteTxRx(port, i, PRESENT)
+    g1, _, _ = pk.read2ByteTxRx(port, i, GOAL)
+    goal(p0)
+    time.sleep(1.0)
+    pk.write1ByteTxRx(port, i, TORQUE, 0)
+    moved = abs(p1 - p0) * 360 / 4096
+    ok = moved > 2
+    print(f"  {how}: 목표 {p0}→{p0 + steps} (모터가 받은 목표 {g1}), 위치 {p0}→{p1} = {moved:.1f}°"
+          + ("   정상" if ok else "   ! 움직이지 않음"))
+    bits = [txt for bit, txt in ERRORS.items() if ((err or 0) | (err1 or 0)) & bit]
+    if bits:
+        print("  ! 모터가 알린 오류:", ", ".join(bits))
+    return ok
 
 
 def check(dev, role):
@@ -54,6 +107,37 @@ def check(dev, role):
         if reader.txRxPacket() == scs.COMM_SUCCESS and all(reader.isAvailable(i, PRESENT, 2) for i in range(1, 7)):
             return [to_deg(reader.getData(i, PRESENT, 2)) for i in range(1, 7)]
         return None
+    # settings that let a motor answer but not move (a tool such as LeRobot may have changed them)
+    moves = None
+    if found:
+        odd = []
+        for i in sorted(found):
+            mode, c1, e1 = pk.read1ByteTxRx(port, i, MODE)
+            tl, c2, e2 = pk.read2ByteTxRx(port, i, TORQUE_LIMIT)
+            mx, c3, _ = pk.read2ByteTxRx(port, i, MAX_TORQUE)
+            err = (e1 or 0) | (e2 or 0)
+            why = []
+            if c1 == scs.COMM_SUCCESS and mode != 0: why.append(f"동작 모드 {mode} (위치 모드 0이 아님)")
+            if c2 == scs.COMM_SUCCESS and tl < 50: why.append(f"토크 제한 {tl} (거의 0)")
+            if c3 == scs.COMM_SUCCESS and mx < 50: why.append(f"최대 토크 {mx} (거의 0)")
+            why += [txt for bit, txt in ERRORS.items() if err & bit]
+            if why:
+                odd.append(f"ID {i}: " + ", ".join(why))
+        print("모터 설정: 정상" if not odd else "모터 설정:")
+        for line in odd:
+            print("  !", line)
+        if odd:
+            report.append(f"{role} 설정 이상: " + " / ".join(odd))
+        dump(port, pk, sorted(found))
+        if role == "팔로워" and 1 in found:
+            print("움직임 시험: 어깨 회전(모터 1)을 5°만 돌렸다 돌아옵니다. 팔 주변을 비워 주세요...")
+            one, both = nudge(port, pk, 1, sync=False), nudge(port, pk, 1, sync=True)
+            moves = one and both
+            if not one and not both:
+                print("    → 모터에 힘은 들어가는데 자리를 못 옮겨요. 전원 어댑터 전압이 모터와 맞는지(7.4V 모터 = 5V,\n"
+                      "      12V 모터 = 12V 어댑터), 위 레지스터 표의 '모드'가 0인지 확인하세요.")
+            elif one != both:
+                print("    → 한쪽 방식만 움직여요. 이 결과를 그대로 복사해 보내 주세요.")
     print("손으로 이 팔을 5초 동안 살짝 움직여 보세요 (어느 팔이 이 포트인지 확인)...")
     start, moved, t_end = pose(), [0.0] * 6, time.time() + 5
     while time.time() < t_end and start:
@@ -63,7 +147,8 @@ def check(dev, role):
         time.sleep(0.05)
     big = [f"{JOINTS[k]} {moved[k]:.0f}°" for k in range(6) if moved[k] > 3]
     print("움직인 관절:", ", ".join(big) if big else "없음 (이 포트의 팔은 움직이지 않았어요)")
-    report.append(f"{role} {dev}: 모터 {len(found)}/6, 전압 {min(volts, default=0):.1f}V, 읽기 {ok}/100 @{hz:.0f}Hz, 움직임 {'있음' if big else '없음'}")
+    report.append(f"{role} {dev}: 모터 {len(found)}/6, 전압 {min(volts, default=0):.1f}V, 읽기 {ok}/100 @{hz:.0f}Hz, 손 움직임 {'있음' if big else '없음'}"
+                  + ("" if moves is None else f", 명령 움직임 {'정상' if moves else '안 됨'}"))
     port.closePort()
 
 

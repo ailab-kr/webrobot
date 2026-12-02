@@ -136,7 +136,8 @@ class Arm:
         self.old_accel = {}
         self.role = "leader" if port == LEADER else "follower"
         self.cal = load_calibration().get(self.role) if REAL else None   # the simulator is its own calibration
-        self.clamped = set()      # joints already reported as held back by the safety range
+        self.clamped = set()      # (joint, upper end?) already reported as held back by the safety range
+        self.target = None        # the final pose of the move in progress, for that report
         if self.cal and self.role == "follower":
             print("@@view cal " + json.dumps(self.cal, separators=(",", ":")), flush=True)   # the page draws true angles
 
@@ -184,11 +185,15 @@ class Arm:
                 span = MAX_REAL_DEG * STEPS_PER_DEG
                 lo, hi = max(lo, self.home[name] - span), min(hi, self.home[name] + span)
             steps = int(max(lo, min(hi, want)))
-            if REAL and steps != want and name not in self.clamped and abs(steps - want) > STEPS_PER_DEG:
-                self.clamped.add(name)
-                why = ("보정한 범위의 끝" if c else
+            side = (name, want > steps)                     # report each end of each joint once
+            if REAL and steps != want and side not in self.clamped and abs(steps - want) > STEPS_PER_DEG:
+                self.clamped.add(side)
+                why = ("보정한 범위의 끝이에요" if c else
                        f"보정 전이라 시작 자세 ±{MAX_REAL_DEG:.0f}°까지만 움직여요. '13 로봇 보정'을 하면 실제 범위만큼 움직입니다")
-                print(f"  (안전 범위: {name}은 {deg:+.0f}°까지 가지 못하고 멈췄어요. {why})", file=sys.stderr, flush=True)
+                # name the move's final target, not the in-between angle that first crossed the limit
+                goal = (self.target or {}).get(name, deg)
+                print(f"  (안전 범위: {name}은 목표 {goal:+.0f}° 대신 {self.deg(name, steps):+.0f}°에서 멈췄어요. {why})",
+                      file=sys.stderr, flush=True)
             self.writer.addParam(IDS[name], [scs.SCS_LOBYTE(steps), scs.SCS_HIBYTE(steps)])
         self.writer.txPacket()
 
@@ -218,16 +223,19 @@ class Arm:
         if REAL:
             seconds *= 2
         start = dict(self.goal)
-        target = {**start, **pose}
+        target = self.target = {**start, **pose}
         n = max(1, int(seconds * hz))
         t0 = time.perf_counter()
-        for k in range(1, n + 1):
-            s = profile(k / n)
-            self.goal = {j: start[j] + (target[j] - start[j]) * s for j in JOINTS}
-            self._write(self.goal)
-            wait = t0 + k / hz - time.perf_counter()
-            if wait > 0:
-                time.sleep(wait)
+        try:
+            for k in range(1, n + 1):
+                s = profile(k / n)
+                self.goal = {j: start[j] + (target[j] - start[j]) * s for j in JOINTS}
+                self._write(self.goal)
+                wait = t0 + k / hz - time.perf_counter()
+                if wait > 0:
+                    time.sleep(wait)
+        finally:
+            self.target = None                       # a direct _write (teleop) reports its own angle
 
     def go(self, x, y, z, pitch=90.0, seconds=1.0, roll=None, gripper=None):
         """Move the gripper tip to (x, y, z) cm with inverse kinematics."""
