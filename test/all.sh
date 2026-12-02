@@ -3,6 +3,9 @@
 cd "$(dirname "$0")/.."
 echo "== unit (protocol, simulator)"
 node --test test/sim.test.mjs 2>&1 | grep -E '^ℹ (pass|fail)|Hz'
+node --test test/job.test.mjs 2>&1 | grep -E '^ℹ (pass|fail)'
+echo "== robot station (JOB programs as Python on simulated arms, teaching with the leader)"
+timeout 600 node test/jobkit.e2e.mjs 2>&1 | grep -E 'ok  |FAIL|PASS'
 echo "== bridge (Debian in unkernel under Node)"
 timeout 600 node test/bridge.e2e.mjs 2>&1 | grep -E 'setup|loop_hz|sync_read_ok|PASS|FAIL'
 echo "== safety (wave.py on an arm away from the middle)"

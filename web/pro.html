@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>로봇 공정 실무 · 특성화고 과정 · WebRobot</title>
+<meta name="description" content="특성화고 학생을 위한 10차시 로봇 공정 실무 과정. 팀은 자기 PC의 3D 디지털 트윈에서 JOB 프로그램을 설계하고, 선생님 PC의 진짜 로봇 팔(리더+팔로워)에서 시운전합니다. 설치 없음.">
+<meta name="theme-color" content="#0f172a">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="WebRobot">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:url" content="https://ailab-kr.github.io/webrobot/pro.html">
+<meta property="og:title" content="로봇 공정 실무 · 특성화고 과정 · WebRobot">
+<meta property="og:description" content="로봇 한 쌍으로 모든 팀이 엔지니어가 되는 10차시 과정. 티칭, JOB 프로그램, 시운전, 사이클 타임, 예방 정비, 시연 학습 AI.">
+<meta property="og:image" content="https://ailab-kr.github.io/webrobot/og/landing.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='6' y='6' width='52' height='52' rx='12' fill='%23facc15'/%3E%3Cpath d='M18 46 L26 28 L40 32 L46 20' fill='none' stroke='%23111' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="web/pro.css">
+<style>
+  body { background: #f4f6f9; }
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
+  .bar .links { display: flex; gap: 16px; }
+  .bar .links a { text-decoration: none; }
+  .bar .links a:hover { color: #fff; }
+  section { padding: 72px 0; }
+  section + section { border-top: 1px solid var(--line); }
+  .eyebrow { font: 700 12.5px var(--mono); letter-spacing: .14em; color: #a16207; text-transform: uppercase; margin-bottom: 10px; }
+  h1 { font-size: clamp(36px, 5vw, 60px); line-height: 1.12; letter-spacing: -0.035em; margin: 0 0 18px; }
+  h2 { font-size: clamp(26px, 3.2vw, 38px); line-height: 1.2; letter-spacing: -0.025em; margin: 0 0 12px; }
+  .lead { font-size: 18.5px; color: #334155; max-width: 760px; }
+  .sub { color: var(--dim); max-width: 760px; font-size: 16px; }
+  mark { background: linear-gradient(transparent 58%, #fde047 58%); color: inherit; padding: 0 2px; }
+
+  .hero { background: #0f172a; color: #e8edf4; padding: 80px 0 70px; position: relative; overflow: hidden; }
+  .hero h1 { color: #fff; }
+  .hero h1 em { font-style: normal; color: var(--accent); }
+  .hero .lead { color: #cbd5e1; }
+  .hero .eyebrow { color: var(--accent); }
+  .hero .ctas { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 26px; }
+  .hero .ctas .btn { background: #1e293b; color: #fff; border-color: #334155; }
+  .hero .ctas .btn.accent { background: var(--accent); color: #111; border-color: var(--accent); }
+  .facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: #253041; border: 1px solid #253041; border-radius: 14px; overflow: hidden; margin-top: 44px; }
+  .facts div { background: #0f172a; padding: 20px 22px; }
+  .facts b { display: block; font-size: 34px; letter-spacing: -0.03em; color: #fff; }
+  .facts span { color: #94a3b8; font-size: 14px; }
+  .hero .stripe { position: absolute; left: 0; right: 0; bottom: 0; height: 8px; background: repeating-linear-gradient(-45deg, var(--accent) 0 14px, #111 14px 28px); }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+  .card h3 { margin: 0 0 6px; font-size: 18px; }
+  .card p { margin: 0; color: #475569; font-size: 14.5px; }
+  .role .ic { font-size: 30px; }
+  .role .k { font: 700 12px var(--mono); color: #a16207; }
+
+  .layout { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 18px; margin-top: 26px; }
+  .layout svg { width: 100%; height: auto; display: block; }
+  .pipe { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; margin-top: 22px; counter-reset: p; }
+  .pipe div { background: #fff; border: 1px solid var(--line); padding: 16px 14px 16px 18px; position: relative; font-size: 14px; color: #475569; }
+  .pipe div:first-child { border-radius: 12px 0 0 12px; } .pipe div:last-child { border-radius: 0 12px 12px 0; }
+  .pipe div + div { border-left: 0; }
+  .pipe b { display: block; color: var(--ink); font-size: 15.5px; margin-bottom: 4px; }
+  .pipe b::before { counter-increment: p; content: counter(p); display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #0f172a; color: var(--accent); font-size: 12px; margin-right: 7px; vertical-align: 1px; }
+  .time { display: flex; border-radius: 12px; overflow: hidden; margin-top: 22px; border: 1px solid var(--line); }
+  .time div { padding: 14px; font-size: 14px; color: #334155; background: #fff; border-right: 1px solid var(--line); }
+  .time div:last-child { border-right: 0; }
+  .time b { display: block; font: 800 20px var(--mono); color: var(--ink); }
+
+  .units { display: flex; flex-direction: column; gap: 12px; margin-top: 26px; }
+  .unit { background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .unit > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 64px 1fr auto; gap: 16px; align-items: center; padding: 16px 20px; }
+  .unit > summary::-webkit-details-marker { display: none; }
+  .unit .no { font: 900 30px var(--mono); color: #cbd5e1; }
+  .unit[open] .no { color: #a16207; }
+  .unit h3 { margin: 0; font-size: 19px; letter-spacing: -0.01em; }
+  .unit .job { font-size: 13px; color: var(--dim); }
+  .unit .tags { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .tag { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: #f1f5f9; color: #334155; white-space: nowrap; }
+  .tag.y { background: #fef3c7; color: #92400e; } .tag.b { background: #dbeafe; color: #1e40af; } .tag.g { background: #dcfce7; color: #166534; }
+  .unit .body { padding: 0 20px 20px 100px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 24px; }
+  .unit .body div { font-size: 14.5px; color: #334155; }
+  .unit .body div b { display: block; font-size: 12.5px; color: #a16207; letter-spacing: .02em; margin-bottom: 2px; }
+  .unit .body .full { grid-column: 1 / -1; }
+  .unit .links { display: flex; gap: 8px; flex-wrap: wrap; }
+  .unit .words { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+  .unit .words a { text-decoration: none; } .unit .words a:hover { background: #fde68a; }
+
+  table.rub { width: 100%; border-collapse: collapse; background: #fff; border-radius: 14px; overflow: hidden; margin-top: 22px; font-size: 14.5px; }
+  .rub th, .rub td { padding: 12px 14px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  .rub th { background: #0f172a; color: #fff; font-weight: 700; }
+  .rub td:first-child { font-weight: 800; white-space: nowrap; }
+  .rub td.pt { font: 800 16px var(--mono); color: #a16207; }
+  ul.check { list-style: none; padding: 0; margin: 10px 0 0; }
+  ul.check li { padding: 7px 0 7px 30px; position: relative; border-bottom: 1px dashed var(--line); font-size: 15px; }
+  ul.check li::before { content: "☐"; position: absolute; left: 4px; top: 5px; font-size: 18px; color: #a16207; }
+  .safety li::before { content: "⚠"; }
+  .faq details { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; margin-top: 10px; }
+  .faq summary { cursor: pointer; font-weight: 700; }
+  .faq p { color: #475569; margin: 8px 0 0; }
+  footer { padding: 40px 0 60px; color: var(--dim); font-size: 13.5px; }
+  @media (max-width: 900px) {
+    .grid2, .grid4, .facts { grid-template-columns: 1fr 1fr; }
+    .pipe { grid-template-columns: 1fr; } .pipe div { border-radius: 0 !important; border-left: 1px solid var(--line) !important; }
+    .unit .body { padding-left: 20px; grid-template-columns: 1fr; }
+    .unit > summary { grid-template-columns: 44px 1fr; } .unit .tags { display: none; }
+    .bar .links { display: none; }
+  }
+  @media print {
+    .bar, .hero .ctas, .noprint { display: none !important; }
+    body { background: #fff; font-size: 12px; }
+    section { padding: 18px 0; break-inside: auto; }
+    .hero { background: #fff; color: #000; padding: 10px 0; } .hero h1, .hero .lead { color: #000; } .hero .stripe { display: none; }
+    .facts div { background: #fff; } .facts b { color: #000; }
+    .unit { break-inside: avoid; } .unit .body { display: grid !important; }
+    .unit:not([open]) > .body { display: grid !important; }
+  }
+</style>
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="./"><span class="mk">W</span><span>로봇 공정 실무<small>WebRobot · 특성화고 과정</small></span></a>
+  <span class="sp"></span>
+  <nav class="links"><a href="#class">수업 방식</a><a href="#curriculum">10차시</a><a href="#assess">평가</a><a href="#prepare">준비</a><a href="#safety">안전</a><a href="words.html">용어집</a><a href="#faq">FAQ</a></nav>
+  <a class="btn sm" href="team.html" style="background:#1e293b;color:#fff;border-color:#334155">팀 작업대</a>
+  <a class="btn sm accent" href="station.html">로봇 스테이션</a>
+</header>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="eyebrow">특성화고 · 10차시 · 팀 프로젝트</div>
+    <h1>로봇 한 쌍으로,<br><em>모든 팀이 로봇 엔지니어</em>가 됩니다.</h1>
+    <p class="lead">팀은 각자의 PC에서 <b>3D 디지털 트윈</b>으로 로봇 프로그램(JOB)을 설계하고, 선생님 PC의 <b>진짜 로봇 팔</b>에서 시운전합니다. 산업 현장과 같은 순서로: 티칭 → 프로그램 → 안전 검사 → 시운전 → 사이클 타임 개선.</p>
+    <div class="ctas">
+      <a class="btn accent big" href="team.html">🧑‍💻 팀 작업대 열기 (학생)</a>
+      <a class="btn big" href="station.html">🦾 로봇 스테이션 (선생님 PC)</a>
+      <a class="btn big" href="words.html">📖 실습 용어집</a>
+      <a class="btn big" href="mat.html">🖨 작업 매트 인쇄</a>
+      <button class="btn big" onclick="document.querySelectorAll('.unit').forEach((d) => (d.open = true)); print()">📄 수업안 인쇄</button>
+    </div>
+    <div class="facts">
+      <div><b>10차시</b><span>2교시(100분) 블록 기준</span></div>
+      <div><b>4인 팀</b><span>역할 네 가지, 차시마다 교대</span></div>
+      <div><b>로봇 1쌍</b><span>리더 팔 + 팔로워 팔 (SO-101)</span></div>
+      <div><b>설치 0개</b><span>크롬·엣지 브라우저만</span></div>
+    </div>
+  </div>
+  <div class="stripe"></div>
+</header>
+
+<main>
+<section id="why">
+  <div class="wrap grid2" style="align-items:center">
+    <div>
+      <div class="eyebrow">왜 이 과정인가</div>
+      <h2>로봇은 한 대, 학생은 스물넷.<br>그래서 <mark>디지털 트윈</mark>과 <mark>스테이션</mark>.</h2>
+      <p class="sub">공장도 같습니다. 엔지니어는 시뮬레이션에서 프로그램을 만들고, 검사를 거쳐, 정해진 절차로 실제 로봇에서 시운전합니다. 이 과정은 그 일하는 방식을 교실로 옮겼습니다. 기다리는 팀은 없습니다: 로봇 앞에 서지 않은 팀은 트윈에서 다음 개선을 준비합니다.</p>
+    </div>
+    <div class="card">
+      <h3>졸업 후 현장에서 쓰는 말과 일</h3>
+      <ul class="check" style="margin-top:4px">
+        <li><b>티칭</b>: 로봇에게 자세(포인트)를 가르치기, 리더 팔이 티칭 펜던트</li>
+        <li><b>JOB 프로그램</b>: MOVJ(관절 이동) · MOVL(직선 이동) · 집게 · 대기</li>
+        <li><b>시운전</b>: 안전 검사 → 저속(25%) → 정상 속도</li>
+        <li><b>사이클 타임</b>: 한 번의 공정 시간, 병목 찾기와 개선</li>
+        <li><b>보정·예방 정비</b>: 영점, 통신, 전압, 점검 일지</li>
+        <li><b>피지컬 AI</b>: 사람의 시연으로 로봇 AI 가르치기</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="class">
+  <div class="wrap">
+    <div class="eyebrow">수업 방식</div>
+    <h2>팀 PC에서 설계하고, 스테이션에서 검증합니다.</h2>
+    <p class="sub">팀 작업대는 3D만 쓰니 가볍고 바로 열립니다. 완성한 프로그램은 <b>링크 하나</b>로 선생님 PC의 로봇 스테이션에 제출합니다. 학급 채팅이나 패들렛에 붙여 넣으면 됩니다. 스테이션 화면은 프로젝터로 모두가 함께 봅니다.</p>
+    <div class="layout">
+      <svg viewBox="0 0 1100 330" role="img" aria-label="교실 구성: 팀 PC 여섯 대가 링크로 선생님 PC의 로봇 스테이션에 제출하고, 스테이션은 리더 팔과 팔로워 팔에 USB로 연결되어 프로젝터로 보여 준다">
+        <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#a16207"/></marker></defs>
+        <g font-family="Pretendard Variable, sans-serif" font-size="14" fill="#0f172a">
+          <text x="20" y="28" font-weight="800" font-size="16">팀 PC 4~6대 · 팀 작업대</text>
+          <defs><g id="desk">
+            <rect x="0" y="0" width="150" height="62" rx="10" fill="#f8fafc" stroke="#cbd5e1"/>
+            <rect x="12" y="10" width="54" height="36" rx="4" fill="#0f172a"/><path d="M20 38 L30 24 L42 28 L56 16" stroke="#facc15" stroke-width="3" fill="none"/>
+            <circle cx="92" cy="22" r="7" fill="#94a3b8"/><circle cx="112" cy="22" r="7" fill="#94a3b8"/><circle cx="92" cy="44" r="7" fill="#94a3b8"/><circle cx="112" cy="44" r="7" fill="#94a3b8"/>
+          </g></defs>
+          <use href="#desk" x="20" y="46"/><use href="#desk" x="190" y="46"/>
+          <use href="#desk" x="20" y="130"/><use href="#desk" x="190" y="130"/>
+          <use href="#desk" x="20" y="214"/><use href="#desk" x="190" y="214"/>
+          <text x="20" y="306" fill="#475569" font-size="13">3D 트윈에서 티칭 · 프로그램 · 시뮬 판정</text>
+          <path d="M360 170 L560 170" stroke="#a16207" stroke-width="3" marker-end="url(#ar)" stroke-dasharray="7 6"/>
+          <text x="384" y="156" font-weight="700" fill="#a16207">📤 링크·코드로 제출</text>
+          <text x="384" y="196" fill="#475569" font-size="13">학급 채팅·패들렛·직접 입력</text>
+          <rect x="570" y="70" width="250" height="200" rx="14" fill="#0f172a"/>
+          <text x="590" y="100" fill="#facc15" font-weight="800">선생님 PC · 로봇 스테이션</text>
+          <text x="590" y="128" fill="#cbd5e1" font-size="13">① 안전 검사  ② 3D 미리보기</text>
+          <text x="590" y="150" fill="#cbd5e1" font-size="13">③ 안전 확인  ④ 실물 실행</text>
+          <text x="590" y="172" fill="#cbd5e1" font-size="13">⑤ 판정 · 순위 · 기록</text>
+          <rect x="590" y="190" width="210" height="62" rx="8" fill="#1e293b"/><text x="604" y="226" fill="#fff" font-size="13">팀 보드 · 사이클 타임 순위</text>
+          <path d="M830 140 L900 110" stroke="#0f172a" stroke-width="3"/><path d="M830 200 L900 230" stroke="#0f172a" stroke-width="3"/>
+          <text x="836" y="112" font-size="12" fill="#475569">USB</text><text x="836" y="240" font-size="12" fill="#475569">USB</text>
+          <g transform="translate(905 70)"><rect x="0" y="40" width="44" height="14" rx="3" fill="#cbd5e1"/><rect x="16" y="6" width="10" height="36" rx="4" fill="#e2e8f0" stroke="#94a3b8"/><rect x="18" y="2" width="56" height="10" rx="4" fill="#e2e8f0" stroke="#94a3b8"/><text x="58" y="44" font-weight="800">리더 팔</text><text x="58" y="62" font-size="12" fill="#475569">손으로 움직이는 티칭 펜던트</text></g>
+          <g transform="translate(905 190)"><rect x="0" y="40" width="44" height="14" rx="3" fill="#facc15"/><rect x="16" y="6" width="10" height="36" rx="4" fill="#fff" stroke="#0f172a"/><rect x="18" y="2" width="56" height="10" rx="4" fill="#fff" stroke="#0f172a"/><text x="58" y="44" font-weight="800">팔로워 팔</text><text x="58" y="62" font-size="12" fill="#475569">작업 매트 위에서 실제 작업</text></g>
+          <rect x="590" y="12" width="210" height="40" rx="6" fill="#fff" stroke="#0f172a" stroke-width="2"/><text x="606" y="38" font-weight="700">📺 프로젝터: 발표 화면</text>
+          <path d="M695 52 L695 70" stroke="#0f172a" stroke-width="2"/>
+        </g>
+      </svg>
+    </div>
+    <div class="pipe">
+      <div><b>안전 검사</b>관절 범위, 책상 충돌, 너무 빠른 이동, 닿지 않는 직선 경로를 자동으로 찾아요.</div>
+      <div><b>3D 미리보기</b>실물 전에 트윈에서 그대로 실행하고 미션 성공을 판정해요.</div>
+      <div><b>안전 확인</b>팀의 안전 담당이 작업 반경·비상 정지·위치를 직접 체크해요.</div>
+      <div><b>실물 실행</b>속도 25%부터. 3D가 실물 팔의 자세를 실시간으로 따라 그려요.</div>
+      <div><b>판정·기록</b>선생님 판정과 사이클 타임이 팀 보드와 순위표에 남아요.</div>
+    </div>
+    <div class="time" aria-label="100분 수업 흐름">
+      <div style="flex:15"><b>15분</b>도입: 선생님 시연과 오늘의 미션</div>
+      <div style="flex:35"><b>35분</b>팀 설계: 트윈에서 티칭·프로그램·시뮬 판정, 제출</div>
+      <div style="flex:40"><b>40분</b>스테이션 순환: 팀당 약 6분, 나머지 팀은 개선·관찰 기록</div>
+      <div style="flex:10"><b>10분</b>회고: 순위·실패 원인·다음 개선</div>
+    </div>
+  </div>
+</section>
+
+<section id="roles">
+  <div class="wrap">
+    <div class="eyebrow">팀 역할 · 차시마다 교대</div>
+    <h2>모두에게 손이 가는 일이 있습니다.</h2>
+    <p class="sub">한 사람이 키보드를 차지하지 않도록 역할을 나눕니다. 스테이션에서는 네 역할이 모두 로봇 앞에 섭니다.</p>
+    <div class="grid4" style="margin-top:24px">
+      <div class="card role"><div class="ic">🧑‍💻</div><div class="k">PROGRAMMER</div><h3>프로그래머</h3><p>팀 작업대에서 포인트와 프로그램을 편집하고 시뮬레이션을 돌려요. 스테이션에서는 프로그램을 즉석 수정해요.</p></div>
+      <div class="card role"><div class="ic">🦾</div><div class="k">TEACHER</div><h3>티칭 담당</h3><p>조그로 자세를 잡고, 스테이션에서는 리더 팔을 손으로 움직여 포인트를 직접 가르쳐요.</p></div>
+      <div class="card role"><div class="ic">🛑</div><div class="k">SAFETY</div><h3>안전 담당</h3><p>안전 확인 세 가지를 체크하고 실행 중 비상 정지 앞을 지켜요. "실행합니다!" 구호도 이 사람이.</p></div>
+      <div class="card role"><div class="ic">📋</div><div class="k">QUALITY</div><h3>품질 기록</h3><p>사이클 타임, 성공·실패와 원인을 기록하고, 다음 개선안을 제안해요. 발표 자료의 주인.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="curriculum">
+  <div class="wrap">
+    <div class="eyebrow">커리큘럼 · 10차시</div>
+    <h2>안전에서 시작해, 우리 팀 공정으로 끝납니다.</h2>
+    <p class="sub">각 차시는 2교시(100분) 기준입니다. 차시를 눌러 수업안을 펼치세요. 직무 연계는 NCS 로봇 분야(시운전·프로그래밍·유지보수 등)를 참고해 학교 교육과정에 맞게 조정하세요. 차시마다 새로 나오는 말은 <a href="words.html"><b>📖 실습 용어집</b></a>에 쉬운 설명과 함께 모아 두었습니다.</p>
+    <div class="units" id="units"></div>
+  </div>
+</section>
+
+<section id="assess">
+  <div class="wrap">
+    <div class="eyebrow">평가</div>
+    <h2>성공만큼 <mark>안전과 기록</mark>을 평가합니다.</h2>
+    <p class="sub">스테이션이 실행 기록(팀·미션·성공·사이클 타임·속도)을 CSV로 내보내니, 기능·효율 점수는 근거가 남습니다.</p>
+    <table class="rub">
+      <tr><th>영역</th><th>배점</th><th>우수</th><th>보통</th><th>노력 필요</th></tr>
+      <tr><td>🛑 안전</td><td class="pt">30</td><td>검사를 한 번에 통과, 안전 확인과 구호를 빠짐없이, 비상 정지 대응을 설명할 수 있음</td><td>검사 오류를 스스로 고침, 확인 절차를 대체로 지킴</td><td>절차를 건너뛰거나 작업 반경에 들어감</td></tr>
+      <tr><td>⚙️ 기능</td><td class="pt">30</td><td>실물에서 미션 성공, 실패 원인을 찾아 재시도로 성공</td><td>트윈에서 성공, 실물은 부분 성공</td><td>트윈에서도 미완성</td></tr>
+      <tr><td>⏱ 효율</td><td class="pt">15</td><td>병목을 근거로 개선, 사이클 타임 단축을 전·후 비교로 제시</td><td>시간을 줄였으나 근거가 약함</td><td>개선 시도 없음</td></tr>
+      <tr><td>📋 기록·협업</td><td class="pt">25</td><td>산출물 완비, 역할 교대가 고르고, 발표에서 공정·안전·데이터를 설명</td><td>산출물 일부 누락</td><td>기록·역할 수행이 부족</td></tr>
+    </table>
+  </div>
+</section>
+
+<section id="prepare">
+  <div class="wrap grid2">
+    <div>
+      <div class="eyebrow">준비물</div>
+      <h2>교실에 필요한 것</h2>
+      <ul class="check">
+        <li>SO-101 로봇 팔 1쌍: <b>리더</b>(손으로 움직이는 팔) + <b>팔로워</b>(모터 전원 어댑터 연결)</li>
+        <li>USB 케이블 2개, 팔로워 전원 어댑터, 손 닿는 곳의 전원 스위치(멀티탭)</li>
+        <li>선생님 PC(크롬·엣지) + 프로젝터, 팀 PC 4~6대(크롬·엣지, 설치 없음)</li>
+        <li>작업 매트(A3 인쇄, <a href="mat.html">인쇄하기</a>), 2.4 cm 큐브(나무·스펀지), 마스킹 테이프</li>
+        <li>제출 받을 곳: 학급 채팅·패들렛·구글 클래스룸 등 (없으면 코드를 불러 줘도 돼요)</li>
+      </ul>
+    </div>
+    <div>
+      <div class="eyebrow">처음 한 번만</div>
+      <h2>수업 전 선생님 준비</h2>
+      <ul class="check">
+        <li>앱에서 <a href="app.html?lesson=13">'13 로봇 보정'</a>으로 두 팔 보정 (보정값은 이 브라우저에 저장)</li>
+        <li><a href="station.html">로봇 스테이션</a>에서 <b>🦾 실물 두 팔 연결</b> → 상태 칩이 "실물: 팔로워 + 리더", "보정 ✓"인지 확인</li>
+        <li>작업 매트의 ● 표시에 로봇 회전축을 맞추고 테이프로 고정, 작업 반경(약 45 cm)을 테이프로 표시</li>
+        <li>스테이션 <b>✏️ 프로그램</b>에서 📘 예제를 받아 25%로 한 번 시운전해 보기 (팀 작업대 → 제출)</li>
+        <li>로봇이 없는 날: 스테이션의 <b>🖥 시뮬레이터로</b>, 같은 절차로 수업할 수 있어요</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="safety">
+  <div class="wrap">
+    <div class="eyebrow">안전 수칙</div>
+    <h2>로봇 팔은 작아도 진짜 기계입니다.</h2>
+    <div class="grid2">
+      <ul class="check safety">
+        <li>실행 중에는 작업 반경(테이프 안)에 손·몸을 넣지 않아요.</li>
+        <li>첫 실행은 언제나 속도 <b>25%</b>. 성공한 뒤에 50%, 100%.</li>
+        <li>실행 전 안전 담당이 <b>"실행합니다!"</b>, 모두 <b>"확인!"</b> 후 실행.</li>
+        <li>집게 사이에 손가락을 넣지 않아요. 집게는 생각보다 세게 닫혀요.</li>
+      </ul>
+      <ul class="check safety">
+        <li>이상한 소리·냄새·떨림: 즉시 <b>■ 비상 정지</b>(또는 Space). 그래도 이상하면 전원 스위치.</li>
+        <li>비상 정지하면 로봇은 출발한 자세로 천천히 돌아가요. 돌아가는 동안에도 반경 밖에서.</li>
+        <li>보정 전에는 시작 자세에서 ±25°까지만 움직이도록 제한돼요.</li>
+        <li>케이블이 팔에 감기지 않게 정리하고, 수업이 끝나면 전원부터 뽑아요.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="faq" class="faq">
+  <div class="wrap">
+    <div class="eyebrow">자주 묻는 질문</div>
+    <h2>FAQ</h2>
+    <details><summary>로봇이 한 쌍뿐인데 수업이 되나요?</summary><p>설계는 모든 팀이 동시에 트윈에서 하고, 검증만 스테이션에서 순서대로 합니다. 팀당 5~6분이면 시운전과 판정을 마칠 수 있고, 기다리는 동안에는 다음 개선을 트윈에서 시험합니다. 스테이션 화면을 프로젝터로 띄우면 다른 팀의 실행도 함께 보며 배웁니다.</p></details>
+    <details><summary>팀 PC에 무엇을 설치해야 하나요?</summary><p>아무것도요. 팀 작업대는 3D 트윈만 써서 학교 PC에서도 바로 열립니다. 리눅스와 파이썬은 선생님 PC의 스테이션에서만 돌아갑니다.</p></details>
+    <details><summary>제출은 어떻게 하나요?</summary><p>팀 작업대의 📤 제출이 링크와 코드를 만듭니다. 링크를 학급 채팅 등에 올리면 선생님이 클릭하는 순간 열려 있는 스테이션 창의 팀 보드로 들어갑니다. 코드를 스테이션의 📥 제출 받기에 붙여 넣어도 됩니다. 학생 이름 같은 개인정보는 담기지 않습니다(팀 번호와 팀 이름만).</p></details>
+    <details><summary>팀이 스테이션에서 직접 고칠 수 있나요?</summary><p>네. 스테이션의 ✏️ 프로그램 탭은 팀 작업대와 같은 편집기입니다. 로봇 앞에서 시간·순서·포인트를 고치고, 🦾 티칭 탭에서 리더 팔로 새 포인트를 저장할 수 있습니다. 고친 프로그램은 그 팀의 새 버전으로 기록됩니다.</p></details>
+    <details><summary>시뮬레이션에서는 됐는데 실물에서 실패해요.</summary><p>그게 이 수업의 핵심 배움입니다. 매트 위치, 큐브 크기, 보정, 집게의 미끄러짐처럼 실제 세계의 차이를 찾아 기록하고(품질 기록 담당), 포인트를 리더 팔로 다시 티칭해 고칩니다. 현장 엔지니어가 시운전에서 하는 일과 같습니다.</p></details>
+    <details><summary>기록은 어디에 저장되나요?</summary><p>스테이션을 연 브라우저에 저장됩니다. 📋 기록·순위 탭에서 CSV로 내려받아 평가 근거로 쓰세요. 수업이 끝나면 🗑 수업 초기화로 비울 수 있습니다.</p></details>
+  </div>
+</section>
+</main>
+
+<footer><div class="wrap">WebRobot 로봇 공정 실무 · MIT 오픈소스 · <a href="./">WebRobot 홈</a> · <a href="learn.html">초·중·고 학생 가이드</a> · <a href="https://github.com/ailab-kr/webrobot">GitHub</a></div></footer>
+
+<script type="module">
+// the ten units, written once here and printed as the lesson plan; their key terms come from the glossary
+import { termsOfUnit } from "./web/words.mjs";
+const U = [
+  { t: "산업 현장의 로봇과 안전", job: "로봇 안전관리", tags: [["y", "안전"], ["", "데모"]],
+    goal: "산업용·협동 로봇이 어디에 쓰이고 무엇이 위험한지(끼임·충돌) 설명하고, 팀 안전 규칙을 정한다.",
+    demo: "리더 팔로 팔로워를 원격 조종(레슨 12) → 실행 중 비상 정지: 로봇이 출발 자세로 돌아가는 것을 보여 준다.",
+    team: "팀 구성과 역할 정하기, 작업 반경 테이프 표시, 팀 안전 서약 쓰기.",
+    station: "팀마다 안전 담당이 직접 ■ 비상 정지를 눌러 보고, \"실행합니다!\" 구호를 연습한다.",
+    out: "팀 안전 서약서, 역할 교대표", links: [["app.html?lesson=12", "데모: 리더 팔로 조종"], ["#safety", "안전 수칙"]] },
+  { t: "로봇의 몸: 관절 · 서보 · 통신", job: "로봇 하드웨어 이해", tags: [["", "하드웨어"]],
+    goal: "6개 관절과 서보 모터, 컴퓨터와 모터가 주고받는 바이트(패킷)를 이해하고 관절 범위를 잰다.",
+    demo: "레슨 1(모터에게 말 걸기)로 모터의 대답을 보고, 레슨 11(로봇 진단)로 전압·온도를 확인한다.",
+    team: "팀 작업대의 관절 조그로 관절마다 움직이는 방향과 범위를 재어 사양표를 만든다.",
+    station: "리더 팔을 손으로 움직이며 팔로워가 따라오는 것을 관찰한다(🦾 티칭 탭).",
+    out: "관절 사양표(이름·방향·범위)", links: [["app.html?lesson=1", "레슨 1"], ["app.html?lesson=11", "레슨 11 진단"], ["team.html", "팀 작업대"]] },
+  { t: "좌표계와 자세", job: "로봇 프로그래밍 기초", tags: [["b", "M1"]],
+    goal: "관절 좌표와 직교 좌표(x·y·z)의 차이, 기구학(관절 → 위치)과 역기구학(위치 → 관절)을 안다.",
+    demo: "좌표 조그로 손끝을 x·y·z 방향으로 움직이며 관절 값이 어떻게 함께 바뀌는지 보여 준다.",
+    team: "M1 3점 순회를 트윈에서 완성: 공의 좌표로 이동 → 포인트 저장 → MOVJ로 순회.",
+    station: "먼저 끝낸 1~2팀이 M1을 실물로(속도 25%).",
+    out: "포인트 표(좌표·관절 값)", links: [["team.html?mission=tour", "M1 3점 순회"]] },
+  { t: "티칭과 JOB 프로그램", job: "로봇 티칭 · 시운전", tags: [["b", "M1"], ["y", "티칭"]],
+    goal: "포인트 티칭, MOVJ와 MOVL, 속도 오버라이드, 시운전 순서(검사 → 저속 → 정상)를 익힌다.",
+    demo: "리더 팔(티칭 펜던트)로 포인트를 저장해 JOB을 만들고 25%로 시운전한다.",
+    team: "M1 개선: MOVJ와 MOVL의 손끝 경로(3D의 선)를 비교하고, 대기 자세를 넣는다.",
+    station: "모든 팀이 리더 팔로 자기 포인트를 하나 이상 직접 티칭하고 M1을 실물로 실행한다.",
+    out: "시운전 체크리스트", links: [["station.html?mission=tour", "스테이션 (M1)"]] },
+  { t: "픽앤플레이스 공정 설계", job: "로봇 작업 공정 설계", tags: [["b", "M2"]],
+    goal: "접근점 → 작업점 → 후퇴점 패턴으로 집기·놓기 공정을 설계한다.",
+    demo: "예제 프로그램을 한 줄씩 보며 왜 내려갈 때 MOVL인지, 왜 집게를 닫고 잠시 기다리는지 설명한다.",
+    team: "M2를 트윈에서 성공(초록 패드)시킨 뒤 제출한다. 공정 순서도를 먼저 종이에.",
+    station: "M2 실물 25% → 성공하면 50%. 실패하면 원인(위치·집게·보정)을 기록하고 재티칭.",
+    out: "공정 순서도, 실패 원인 기록", links: [["team.html?mission=pick", "M2 픽앤플레이스"]] },
+  { t: "사이클 타임과 공정 개선", job: "생산성 분석", tags: [["b", "M3"], ["g", "경진"]],
+    goal: "사이클 타임을 재고 병목을 찾아 개선한다(속도·경로·대기·접근 높이).",
+    demo: "같은 프로그램을 25·50·100%로 실행해 시간을 비교하고, 가장 오래 걸리는 줄을 찾는다.",
+    team: "M3 챌린지: 성공을 지키며 시간을 줄이고, 개선 전·후 비교표를 만든다.",
+    station: "정해 둔 속도(예: 50%)로 실물 기록 측정, 📺 발표 화면에 순위.",
+    out: "개선 보고서(전·후 비교)", links: [["team.html?mission=speed", "M3 챌린지"], ["station.html?mission=speed", "스테이션 (M3)"]] },
+  { t: "보정과 예방 정비", job: "로봇 유지보수", tags: [["", "정비"]],
+    goal: "영점 보정의 의미, 통신 오류와 전압 점검, 점검 일지 쓰는 법을 익힌다.",
+    demo: "레슨 13 보정, 레슨 11 진단. 보정 전·후 같은 JOB이 어떻게 다르게 움직이는지 보여 준다.",
+    team: "점검 항목표(케이블·전원·나사·온도·소리)를 만들고 고장 사례를 토론한다.",
+    station: "팀별로 일일 점검을 수행하고 일지를 쓴다.",
+    out: "로봇 점검 일지", links: [["app.html?lesson=13", "레슨 13 보정"], ["app.html?lesson=11", "레슨 11 진단"]] },
+  { t: "파이썬으로 자동화", job: "로봇 소프트웨어 개발", tags: [["", "코딩"]],
+    goal: "JOB이 파이썬 코드로 바뀌어 실행되는 것을 보고, 반복·조건·출력으로 확장한다.",
+    demo: "팀 작업대의 🐍 파이썬으로 보기 → 같은 코드를 앱에서 실행한다.",
+    team: "앱(app.html)에서 레슨 3·4·6을 실행하고, 우리 팀 JOB 코드에 반복과 출력을 더한다.",
+    station: "선생님 확인을 거쳐 팀이 고친 코드를 앱에서 실물로 시연한다.",
+    out: "코드 개선 기록", links: [["app.html?lesson=3", "레슨 3"], ["app.html?lesson=6", "레슨 6 픽앤플레이스"]] },
+  { t: "시연 학습 AI (피지컬 AI)", job: "AI 데이터 수집 · 학습", tags: [["y", "AI"]],
+    goal: "사람의 시연 데이터로 로봇 AI가 동작을 배우는 과정을 체험하고, 좋은 데이터의 조건을 토론한다.",
+    demo: "레슨 14로 리더 팔 시연 기록 → GPU 학습 → 레슨 15 실행, 배우기 전·후 비교.",
+    team: "팀마다 시연을 1~2개 기록(스테이션 순환)하고, 데이터가 많을수록·고를수록 어떻게 되는지 토론한다.",
+    station: "리더 팔로 시연 기록, 학습된 정책 실행 관찰.",
+    out: "데이터 수집 계획서", links: [["app.html?lesson=14", "레슨 14 기록"], ["app.html?lesson=15", "레슨 15 실행"], ["learn.html#s5", "학생 가이드 5단계"]] },
+  { t: "캡스톤: 우리 팀 공정 데모데이", job: "설계 · 시운전 · 발표 종합", tags: [["b", "M4"], ["g", "발표"]],
+    goal: "현장 공정 하나를 골라 설계·티칭·시운전하고 발표한다.",
+    demo: "지난 차시 기록으로 순위와 개선 사례를 함께 돌아본다.",
+    team: "M4 자유 공정을 설계·제출하고 발표 자료(순서도·사이클 타임·안전 대책·실패에서 배운 점)를 만든다.",
+    station: "팀별 실물 시연 + 발표, 상호 평가. 📺 발표 화면 사용.",
+    out: "포트폴리오(프로그램 코드, 기록 CSV, 사진·영상): 취업 면접 자료", links: [["team.html?mission=free", "M4 자유 공정"], ["station.html?mission=free", "스테이션 (M4)"]] },
+];
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+document.getElementById("units").innerHTML = U.map((u, i) => `
+  <details class="unit"${i === 0 ? " open" : ""} id="u${i + 1}">
+    <summary><span class="no">${String(i + 1).padStart(2, "0")}</span><span><h3>${esc(u.t)}</h3><span class="job">직무 연계: ${esc(u.job)}</span></span>
+      <span class="tags">${u.tags.map(([c, t]) => `<span class="tag ${c}">${esc(t)}</span>`).join("")}</span></summary>
+    <div class="body">
+      <div class="full"><b>학습 목표</b>${esc(u.goal)}</div>
+      <div><b>🎬 선생님 시연 (도입)</b>${esc(u.demo)}</div>
+      <div><b>🧑‍💻 팀 활동 (팀 작업대)</b>${esc(u.team)}</div>
+      <div><b>🦾 스테이션 (실물)</b>${esc(u.station)}</div>
+      <div><b>📋 산출물</b>${esc(u.out)}</div>
+      <div class="full"><b>📖 이 차시의 핵심 용어</b><span class="words">${termsOfUnit(i + 1).map((t) => `<a class="tag" href="words.html#${t.id}">${esc(t.ko)}</a>`).join(" ")}</span></div>
+      <div class="full links noprint">${u.links.map(([h, t]) => `<a class="btn sm" href="${h}">${esc(t)} →</a>`).join("")}</div>
+    </div>
+  </details>`).join("");
+</script>
+</body>
+</html>

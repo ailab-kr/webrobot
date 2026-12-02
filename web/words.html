@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>실습 용어집 · 로봇 공정 실무 · WebRobot</title>
+<meta name="description" content="특성화고 로봇 공정 실무 과정의 용어와 설명 모음집: 안전, 로봇의 몸, 좌표, 티칭과 JOB 프로그램, 공정과 품질, 보정과 정비, 통신과 소프트웨어, 피지컬 AI.">
+<meta name="theme-color" content="#0f172a">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="WebRobot">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="실습 용어집 · 로봇 공정 실무 · WebRobot">
+<meta property="og:description" content="티칭, MOVJ·MOVL, 사이클 타임, 보정, 디지털 트윈… 실습에 나오는 말을 쉬운 설명과 함께.">
+<meta property="og:image" content="https://ailab-kr.github.io/webrobot/og/landing.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='6' y='6' width='52' height='52' rx='12' fill='%23facc15'/%3E%3Ctext x='32' y='44' font-size='32' text-anchor='middle' font-family='sans-serif' font-weight='900'%3EA%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="web/pro.css">
+<style>
+  body { background: #f4f6f9; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+  .head { padding: 54px 0 26px; }
+  .eyebrow { font: 700 12.5px var(--mono); letter-spacing: .14em; color: #a16207; text-transform: uppercase; margin-bottom: 10px; }
+  h1 { font-size: clamp(32px, 4.4vw, 50px); letter-spacing: -0.03em; margin: 0 0 12px; line-height: 1.15; }
+  .lead { color: #475569; font-size: 17px; max-width: 760px; margin: 0; }
+  .tools { position: sticky; top: 0; z-index: 5; background: #f4f6f9; padding: 14px 0 12px; border-bottom: 1px solid var(--line); display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .tools input { flex: 1; min-width: 220px; font: inherit; font-size: 16px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); background: #fff; }
+  .tools select { font: inherit; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line); background: #fff; }
+  .cats { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+  .cats button { font: inherit; font-size: 13px; font-weight: 700; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: #fff; cursor: pointer; color: #334155; }
+  .cats button.on { background: #0f172a; color: #fff; border-color: #0f172a; }
+  .count { color: var(--dim); font-size: 13.5px; }
+  h2.cat { font-size: 22px; margin: 34px 0 12px; display: flex; align-items: center; gap: 10px; }
+  h2.cat small { font-size: 13px; color: var(--dim); font-weight: 500; }
+  .terms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .term { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
+  .term h3 { margin: 0; font-size: 19px; letter-spacing: -0.01em; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .term h3 .en { font: 600 12.5px var(--mono); color: var(--dim); }
+  .term p { margin: 8px 0 0; color: #1f2937; font-size: 15px; }
+  .term .here { margin-top: 10px; padding: 8px 10px; background: #fffbeb; border-radius: 8px; font-size: 13.5px; color: #78350f; }
+  .term .here b { color: #92400e; }
+  .term .meta { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .term .meta a, .term .meta span { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #f1f5f9; color: #334155; text-decoration: none; }
+  .term .meta a.rel { background: #e0e7ff; color: #3730a3; }
+  .term:target { outline: 3px solid var(--accent); }
+  .empty { padding: 40px; text-align: center; color: var(--dim); }
+  footer { padding: 40px 0 60px; color: var(--dim); font-size: 13.5px; }
+  @media (max-width: 760px) { .terms { grid-template-columns: 1fr; } }
+  @media print {
+    .bar, .tools, .noprint { display: none !important; }
+    body { background: #fff; font-size: 11px; } .head { padding: 0 0 10px; }
+    .terms { grid-template-columns: 1fr 1fr; gap: 6px; } .term { break-inside: avoid; padding: 8px 10px; } .term p { font-size: 11px; } .term .here { font-size: 10px; }
+    h2.cat { margin: 14px 0 6px; font-size: 15px; }
+  }
+</style>
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="pro.html"><span class="mk">W</span><span>실습 용어집<small>WebRobot 로봇 공정 실무</small></span></a>
+  <span class="sp"></span>
+  <a href="pro.html#curriculum">← 10차시 커리큘럼</a>
+  <a class="btn sm" href="team.html" style="background:#1e293b;color:#fff;border-color:#334155">팀 작업대</a>
+  <a class="btn sm accent" href="station.html">로봇 스테이션</a>
+</header>
+
+<div class="wrap">
+  <div class="head">
+    <div class="eyebrow">용어와 설명 모음집</div>
+    <h1>실습에서 만나는 말, 한곳에.</h1>
+    <p class="lead">각 용어는 <b>쉬운 설명</b>과 <b>이 실습에서 어디에 나오는지</b>, 처음 배우는 <b>차시</b>를 함께 적었습니다. 현장에서 그대로 쓰는 말이니 영어 표기도 같이 익혀 두세요.</p>
+  </div>
+  <div class="tools">
+    <input id="q" type="search" placeholder="용어 검색: 예) 티칭, MOVL, 사이클" aria-label="용어 검색">
+    <select id="unit" aria-label="차시"><option value="">모든 차시</option></select>
+    <button class="btn sm noprint" onclick="print()">🖨 인쇄</button>
+    <span class="count" id="count"></span>
+    <div class="cats" id="cats" style="flex-basis:100%"></div>
+  </div>
+  <main id="list"></main>
+</div>
+<footer><div class="wrap">WebRobot 로봇 공정 실무 · <a href="pro.html">과정 안내</a> · <a href="learn.html#words">초·중·고 학생 가이드의 낱말 사전</a></div></footer>
+
+<script type="module" src="web/words-page.mjs"></script>
+</body>
+</html>
