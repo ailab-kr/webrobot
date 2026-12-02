@@ -372,6 +372,21 @@ export function createArm3D(container, opts = {}) {
       const p = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(1, 0, 0), -planeX), new THREE.Vector3());
       return p ? { x: p.x, y: -p.z, z: p.y } : null;
     },
+    /** Where the pointer meets the level plane at height z cm (the table: 0): robot (x, y, z). */
+    pointOnFloor(ndcX, ndcY, z = 0) {
+      ray.setFromCamera(new THREE.Vector2(ndcX, ndcY), camera);
+      const p = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -z), new THREE.Vector3());
+      return p ? { x: p.x, y: -p.z, z } : null;
+    },
+    /**
+     * Camera presets (scene x = robot x, scene y = up, scene z = -robot y): "work" (closer, the table in front),
+     * "top" (from above, robot forward = screen up, like the printed mat), "front" (facing the robot), "side" (its right).
+     */
+    setView(name) {
+      const V = { work: [[54, 42, 40], [12, 7, 0]], top: [[13.95, 92, 0], [14, 0, 0]], front: [[80, 18, 0], [10, 12, 0]], side: [[14, 20, 78], [12, 10, 0]] }[name];
+      if (!V) return resetCamera();
+      camera.position.set(...V[0]); controls.target.set(...V[1]); controls.update(); dirty = true;
+    },
     renderer,
     /** "fade" (blue, older points darker), "rainbow" (each new point its own hue), or "off" (no new points). */
     setTrailMode(mode) { trailMode = ["rainbow", "off"].includes(mode) ? mode : "fade"; },

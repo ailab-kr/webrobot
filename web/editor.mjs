@@ -58,7 +58,8 @@ export function createEditor(parent, { onChange, onRun, onStop, onCursor, light 
     indentWithTab,
   ]));
   const extensions = () => [
-    basicSetup, python(), ...(light ? [lightTheme] : [oneDark, theme]), keys, errorLine,
+    // the student edition wraps long lines: no sideways scrolling to read a comment
+    basicSetup, python(), ...(light ? [lightTheme, EditorView.lineWrapping] : [oneDark, theme]), keys, errorLine,
     indentUnit.of("    "), EditorState.tabSize.of(4),
     EditorState.readOnly.of(readOnly),
     EditorView.updateListener.of((u) => {

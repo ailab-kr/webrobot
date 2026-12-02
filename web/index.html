@@ -213,9 +213,17 @@
     #ide { height:90vh; }
     #ideTop { grid-template-columns: 0 1fr; } #explorer { display:none; }
   }
+  /* a phone: this IDE is made for a PC; point students to the pages made for small screens */
+  #phoneNote { display:none; }
+  @media (max-width: 700px) {
+    #phoneNote { display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:10px 14px; background:#fff7ec; color:#1f2638; font-size:14px; font-weight:600; }
+    #phoneNote a { color:#1d4ed8; }
+    #phoneNote button { margin-left:auto; border:0; background:transparent; font-size:18px; cursor:pointer; }
+  }
 </style>
 </head>
 <body>
+<div id="phoneNote" role="note">📱 이 화면은 PC용 전체 앱이에요. 휴대폰에서는 <a href="kids.html">🤖 학생용 교실</a>이나 <a href="learn.html">🎒 학생 가이드</a>가 편해요.<button onclick="this.parentElement.remove()" aria-label="닫기">✕</button></div>
 <header>
   <h1><a href="./" title="WebRobot 소개" style="color:inherit;text-decoration:none;font-size:inherit">Web<span>Robot</span></a></h1>
   <select id="source" title="로봇 연결 방식" aria-label="로봇 연결 방식">

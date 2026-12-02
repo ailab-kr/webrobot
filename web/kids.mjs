@@ -16,7 +16,7 @@ const params = new URLSearchParams(location.search);
 // stage: the student guide's stage about the same idea
 const KIDS = [
   { e: "📨", c: "#06b6d4", name: "모터에게 말 걸기", story: "숫자로 된 편지를 보내서 모터 6개가 대답하는지 확인해요. 모터가 보낸 숫자를 하나씩 읽어 봐요.", try1: "출력에 나온 '모델' 숫자를 찾아보세요. 모터마다 같은가요?", stage: 2 },
-  { e: "📏", c: "#3b82f6", name: "관절 각도 읽기", story: "▶ 실행한 다음, 왼쪽 아래 '손으로 움직이기' 슬라이더를 밀어 보세요. 로봇이 읽은 각도가 따라 바뀌어요!", try1: "몸 돌리기 슬라이더를 끝까지 밀면 몇 도가 나오나요?", stage: 1 },
+  { e: "📏", c: "#3b82f6", name: "관절 각도 읽기", story: "▶ 실행한 다음, 3D 화면 아래 '✋ 손으로 움직이기' 슬라이더를 밀어 보세요. 로봇이 읽은 각도가 따라 바뀌어요!", try1: "몸 돌리기 슬라이더를 끝까지 밀면 몇 도가 나오나요?", stage: 1 },
   { e: "🦾", c: "#10b981", name: "관절 움직이기", story: "팔을 '툭' 움직이는 방법과 '스르륵' 움직이는 방법을 비교해요. 어느 쪽이 더 부드러운가요?", try1: "코드에서 ANGLE 숫자를 70으로 바꾸고 다시 실행해 보세요.", stage: 3 },
   { e: "👋", c: "#f59e0b", name: "인사하는 로봇", story: "로봇이 손을 흔들고 꾸벅 인사해요. 동작은 '자세'를 차례로 이어 붙여서 만들어요.", try1: "HELLO 목록의 숫자를 바꿔서 손을 더 크게 흔들게 해 보세요.", stage: 3 },
   { e: "❤️", c: "#f43f5e", name: "공중에 그림 그리기", story: "로봇 손끝이 공중에 하트를 그려요. 3D 화면에 남는 선을 보세요!", try1: "SHAPE를 \"star\"로 바꾸면 무엇을 그릴까요?", stage: 4 },
@@ -37,7 +37,7 @@ let level = guide.level || 1;
 function setLevel(l) {
   level = l; store.set("webrobot.learn.v1", { ...store.get("webrobot.learn.v1", {}), level: l });
   document.body.className = `l${l}`;
-  document.querySelectorAll(".levels button").forEach((b) => b.classList.toggle("on", +b.dataset.l === l));
+  document.querySelectorAll(".levels button").forEach((b) => { b.classList.toggle("on", +b.dataset.l === l); b.setAttribute("aria-pressed", String(+b.dataset.l === l)); });
   $("recNote").textContent = `${LEVEL_NAME[l]} 추천 미션이 진하게 보여요`;
   renderMap(); renderMission();
 }
@@ -148,6 +148,9 @@ function showBanner(text) {
   el.hidden = !text;
   el.innerHTML = `<div class="t">${esc(title)}</div><div class="b">${esc(big)}</div><div class="s">${esc(small)}</div>`;
 }
+// a short screen (a 768 px school laptop): fold the hand sliders so the code and the robot's output fit; the missions
+// that use them (2 reading angles, 7 teaching by showing) keep them open
+{ const k = Number(params.get("lesson")) || store.get("webrobot.kids.lesson", 2); if (innerHeight < 820 && k !== 2 && k !== 7) $("hands").open = false; }
 $("clearTrail").onclick = () => { view?.clearTrail(); view?.clearCloud(); view?.setTargets([]); showBanner(""); };
 $("resetScene").onclick = () => view?.resetScene();
 $("resetCam").onclick = () => view?.resetCamera();
@@ -176,7 +179,10 @@ setInterval(() => {
 // ---- missions: map, card, editor ----------------------------------------------------------------------------------------
 const ws = new Workspace(new URL("../guest/", import.meta.url).href);
 const done = new Set(store.get("webrobot.done", []));
-let cur = Math.max(0, Math.min(LESSONS.length - 1, (Number(params.get("lesson")) || store.get("webrobot.kids.lesson", 2)) - 1));
+// the student edition has missions for the first KIDS.length lessons; the later ones (two arms, calibration,
+// imitation learning) live in the full app
+if (Number(params.get("lesson")) > KIDS.length) location.replace(`app.html?lesson=${Number(params.get("lesson"))}`);
+let cur = Math.max(0, Math.min(KIDS.length - 1, (Number(params.get("lesson")) || store.get("webrobot.kids.lesson", 2)) - 1));
 let editor = null;
 const pathOf = (k) => `lessons/${LESSONS[k].file}`;
 
@@ -187,20 +193,20 @@ function renderMap() {
       `<span class="dot">${m.e}<span class="no">${k + 1}</span></span><span class="lbl">${esc(m.name)}</span></button>`;
   }).join("");
   document.querySelectorAll(".node").forEach((b) => (b.onclick = () => openMission(+b.dataset.k)));
-  $("stars").textContent = LESSONS.filter((_, k) => done.has(pathOf(k))).length;
+  $("stars").textContent = KIDS.filter((_, k) => done.has(pathOf(k))).length;
 }
 function renderMission() {
   const m = KIDS[cur], l = LESSONS[cur], p = pathOf(cur);
   const tags = `${l.moves ? '<span class="tag move">팔이 움직여요</span>' : '<span class="tag">읽기만 해요</span>'}${done.has(p) ? '<span class="tag done">★ 완료</span>' : ""}`;
   $("mission").style.setProperty("--c", m.c);
   $("mission").innerHTML =
-    `<div class="kick">MISSION ${cur + 1} / ${LESSONS.length}</div>` +
+    `<div class="kick">MISSION ${cur + 1} / ${KIDS.length}</div>` +
     `<h2><span class="em">${m.e}</span>${esc(m.name)} ${tags}</h2>` +
     `<div class="lv l1"><p>${esc(m.story)}</p><div class="try">${esc(m.try1)}</div></div>` +
     `<div class="lv l2"><p>${esc(l.goal)}</p><div class="try">${esc(l.try)}</div></div>` +
     `<div class="lv l3"><p>${esc(l.goal)}</p><p style="font-size:14px;color:var(--dim)">핵심 개념: ${l.tags.map(esc).join(" · ")}</p><div class="try">${esc(l.try)}</div></div>` +
     `<div class="nav">${cur > 0 ? `<button class="btn soft" data-go="${cur - 1}">← ${esc(KIDS[cur - 1].name)}</button>` : ""}` +
-    `${cur < LESSONS.length - 1 ? `<button class="btn soft" data-go="${cur + 1}">${esc(KIDS[cur + 1].name)} →</button>` : ""}` +
+    `${cur < KIDS.length - 1 ? `<button class="btn soft" data-go="${cur + 1}">${esc(KIDS[cur + 1].name)} →</button>` : ""}` +
     `<a href="learn.html#s${m.stage}" target="_blank" rel="noopener">📘 가이드에서 원리 보기</a></div>`;
   document.querySelectorAll("#mission [data-go]").forEach((b) => (b.onclick = () => openMission(+b.dataset.go)));
   $("fileName").textContent = l.file;
@@ -265,7 +271,7 @@ async function run() {
   if (r.ok) {
     const first = !done.has(p);
     done.add(p); store.set("webrobot.done", [...done]);
-    robi(first ? `🎉 <b>미션 성공!</b> 별 하나 획득! ⭐ ${esc(KIDS[cur].name)} 완료. ${cur < LESSONS.length - 1 ? `다음은 <b>${esc(KIDS[cur + 1].name)}</b>!` : "모든 미션 완료!"}<br><small>💡 도전 과제처럼 숫자를 바꿔서 다시 해 봐도 좋아.</small>`
+    robi(first ? `🎉 <b>미션 성공!</b> 별 하나 획득! ⭐ ${esc(KIDS[cur].name)} 완료. ${cur < KIDS.length - 1 ? `다음은 <b>${esc(KIDS[cur + 1].name)}</b>!` : "모든 미션 완료!"}<br><small>💡 도전 과제처럼 숫자를 바꿔서 다시 해 봐도 좋아.</small>`
       : `잘했어! 👏 다시 성공! 이번엔 코드를 조금 바꿔서 해 볼까?`, "ok");
     if (first) confetti();
     renderMap(); renderMission();
