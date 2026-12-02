@@ -143,6 +143,37 @@ In Chrome or Edge:
 Page options: `?net` gives the guest the network (for `pip install`), `?wisp=wss://…` picks the Wisp proxy,
 `?debian` boots plain Debian.
 
+### Letting Claude Code drive the page (MCP)
+
+`tools/webrobot-mcp.mjs` is an MCP server. An MCP client such as Claude Code uses it to drive the WebRobot page open
+in the browser: boot, run lessons and files, run commands, read the joints, take a picture of the 3D view and write
+files.
+
+```
+Claude Code ──stdio (MCP)──▶ tools/webrobot-mcp.mjs ──WebSocket ws://127.0.0.1:8765──▶ app.html#mcp=PORT:TOKEN
+```
+
+1. Register it once. It needs no dependencies, only Node 18 or later:
+   `claude mcp add -s user webrobot -- node /path/to/webrobot/tools/webrobot-mcp.mjs`
+2. The `link` tool gives the page address (`…/app.html#mcp=8765:TOKEN`). Open it in Chrome on the same computer.
+3. A badge at the bottom right shows the link. Its **끊기** (disconnect) button cuts it.
+
+Tools:
+- `link`, `status`, `boot` (sim / serial / serial2). A real arm boots only from a USB port this browser allowed
+  before.
+- `run_file`, `run_command`, `shell`, `stop`. With `wait_seconds`, a long run returns its output so far and keeps
+  running.
+- `read_joints`: reads the joints without touching the torque, and updates the 3D view.
+- `screenshot`, `read_terminal`, `list_files`, `read_file`, `write_file`, `open_file`.
+
+Safety:
+- **On a real arm, every run, command and shell call asks the person at the page first** (allow or deny). No answer
+  in 2 minutes counts as deny. The simulator does not ask.
+- **The link is narrow.** The server listens on 127.0.0.1 only. It accepts only the public site and localhost pages,
+  and only with the token. The token is kept in `~/.webrobot/mcp-token`; it sits after the `#`, so it is never sent to
+  the web server.
+- Settings: `WEBROBOT_MCP_PORT`, `WEBROBOT_MCP_URL` and `WEBROBOT_MCP_ORIGINS`.
+
 Tests:
 
 ```sh

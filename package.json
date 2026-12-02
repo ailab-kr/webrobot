@@ -17,6 +17,8 @@
     "test:web": "node test/web.e2e.mjs",
     "test:image": "node test/image.e2e.mjs",
     "test:lessons": "node test/lessons.e2e.mjs",
+    "test:mcp": "node test/mcp.e2e.mjs",
+    "mcp": "node tools/webrobot-mcp.mjs",
     "build:image": "node tools/build-image.mjs"
   },
   "dependencies": {

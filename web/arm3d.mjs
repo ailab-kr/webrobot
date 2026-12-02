@@ -388,6 +388,8 @@ export function createArm3D(container, opts = {}) {
       camera.position.set(...V[0]); controls.target.set(...V[1]); controls.update(); dirty = true;
     },
     renderer,
+    /** The view as a PNG data URL (drawn now: the canvas keeps no copy of the last frame). */
+    snapshot() { renderer.render(scene, camera); return renderer.domElement.toDataURL("image/png"); },
     /** "fade" (blue, older points darker), "rainbow" (each new point its own hue), or "off" (no new points). */
     setTrailMode(mode) { trailMode = ["rainbow", "off"].includes(mode) ? mode : "fade"; },
     /** The gripper tip in robot coordinates (cm), and the cube: for the page and the tests. */
