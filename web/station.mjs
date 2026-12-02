@@ -8,7 +8,7 @@
 import { createArm3D } from "./arm3d.mjs";
 import { createRuntime } from "./runtime.mjs";
 import * as J from "./job.mjs";
-import { createEditor, createJog, createSimRunner, esc } from "./jobui.mjs";
+import { createEditor, createJog, createSimRunner, createViewBar, esc } from "./jobui.mjs";
 
 const $ = (id) => document.getElementById(id);
 const KEY = "webrobot.station.v1";
@@ -37,6 +37,13 @@ const editor = createEditor($("editor"), {
     t.program = { ...p, team: t.id, title: t.title, mission: p.mission || S.mission };
     t.by = "스테이션에서 수정"; t.at = Date.now();
     flow.preview = null; save(); renderBoard(); renderFlow();
+  },
+});
+createViewBar($("stage").parentElement, view, {
+  onPick(nx, ny) {
+    if (busy) return;
+    const p = view.pointOnFloor(nx, ny, 0); if (!p) return;
+    if (!jog.moveTip(p.x, p.y, Math.max(4, J.fk(pose).z))) toast("거기는 팔이 닿지 않아요");
   },
 });
 
@@ -70,7 +77,8 @@ $("nextTeam").onclick = () => { if (busy) return; const i = S.teams.findIndex((t
 function select(id) {
   S.cur = id; save();
   const t = team();
-  loading = true; editor.set(t.program ?? J.emptyProgram(t.id, S.mission)); loading = false;
+  loading = true; editor.set(t.program ?? J.emptyProgram(t.id, S.mission), { fresh: true }); loading = false;
+  rotation.reset();
   flow.preview = null; flow.ran = null;
   document.querySelectorAll(".ok3").forEach((c) => (c.checked = false));
   $("who").innerHTML = `${esc(t.id)}<small>${esc(t.title || (t.program ? "" : "아직 제출 전"))}</small>`;
@@ -91,7 +99,7 @@ async function receive(text, quiet = false) {
       if (!t) { t = newTeam(p.team); S.teams.push(t); }
       t.program = p; t.title = p.title || t.title; t.ver += 1; t.at = Date.now(); t.by = "팀 PC에서 제출";
       got.push(`${t.id} v${t.ver}`);
-      if (t.id === S.cur) { loading = true; editor.set(p); loading = false; flow.preview = null; }
+      if (t.id === S.cur) { loading = true; editor.set(p, { fresh: true }); loading = false; flow.preview = null; }
     } catch (e) { if (!quiet) alert(e.message); }
   }
   save(); renderBoard(); renderFlow();
@@ -158,6 +166,7 @@ $("previewBtn").onclick = async () => {
   flow.preview = r;
   t.results.push({ mode: "preview", ok: r.ok, seconds: r.seconds, mission: S.mission, at: Date.now() });
   save(); showResult(r.ok, `3D 미리보기: ${r.msg} · ${fmt(r.seconds)}`); renderBoard(); renderFlow();
+  if (r.hint) toast(`💡 ${r.hint}`, 6000);
 };
 
 // ---- the robot: Linux in the tab, the arms over Web Serial ------------------------------------------------------------------------
@@ -261,14 +270,41 @@ $("realRunBtn").onclick = async () => {
   showResult(null, `실행 끝 · 사이클 ${fmt(seconds)} · 선생님, 판정해 주세요`);
   renderFlow(); renderShow();
 };
-function judge(ok) {
+function judge(ok, note = "") {
   const t = team(); if (!flow.ran) return;
-  t.results.push({ mode: flow.ran.real ? "real" : "simarm", ok, seconds: flow.ran.seconds, speed: S.speed, mission: S.mission, at: Date.now() });
-  showResult(ok, `${t.id}: ${ok ? "✅ 성공" : "❌ 실패"} · ${fmt(flow.ran.seconds)}`);
-  flow.ran = null; save(); renderBoard(); renderFlow(); renderShow();
+  t.results.push({ mode: flow.ran.real ? "real" : "simarm", ok, seconds: flow.ran.seconds, speed: S.speed, mission: S.mission, at: Date.now(), ...(note ? { note } : {}) });
+  showResult(ok, `${t.id}: ${ok ? "✅ 성공" : `❌ 실패${note ? ` (${note})` : ""}`} · ${fmt(flow.ran.seconds)}`);
+  flow.ran = null; $("reasons").hidden = true; save(); renderBoard(); renderFlow(); renderShow();
 }
 $("passBtn").onclick = () => judge(true);
-$("failBtn").onclick = () => judge(false);
+// a failure gets its cause: the team's quality recorder writes it down, and it is in the CSV
+$("failBtn").onclick = () => { $("reasons").hidden = !$("reasons").hidden; };
+$("reasons").onclick = (e) => { const b = e.target.closest("button"); if (b) judge(false, b.textContent.trim()); };
+
+// ---- the rotation timer: each team's turn at the station (6 minutes by default) -------------------------------------------
+const rotation = (() => {
+  let left = 0, id = null;
+  const show = () => {
+    const m = Math.floor(left / 60), s = left % 60;
+    $("turn").textContent = `⏱ ${m}:${String(s).padStart(2, "0")}`;
+    $("turn").className = `chip ${!id ? "" : left <= 0 ? "bad" : left <= 60 ? "warn" : "ok"}`;
+    renderShow();
+  };
+  const api = {
+    minutes: () => Math.max(1, Number($("turnMin").value) || 6),
+    reset() { clearInterval(id); id = null; left = api.minutes() * 60; $("turnBtn").textContent = "▶ 시작"; show(); },
+    toggle() {
+      if (id) { clearInterval(id); id = null; $("turnBtn").textContent = "▶ 계속"; show(); return; }
+      $("turnBtn").textContent = "⏸ 멈춤";
+      id = setInterval(() => { left -= 1; if (left === 0) toast(`⏱ ${team().id}의 시간이 끝났어요. 기록하고 다음 팀으로!`, 5000); show(); }, 1000);
+      show();
+    },
+    get text() { return $("turn").textContent; },
+  };
+  return api;
+})();
+$("turnBtn").onclick = () => rotation.toggle();
+$("turnMin").onchange = () => rotation.reset();
 
 // emergency stop: the program gets SIGINT, `with JobArm()` takes the arm back to where it started
 function estop() { sim.stop(); if (rt.running) rt.stop(); toast("■ 정지했어요"); }
@@ -312,7 +348,7 @@ function renderShow() {
   const t = team();
   $("showMission").textContent = J.MISSIONS[S.mission].name;
   $("showWho").innerHTML = `${esc(t.id)} <span style="font-size:.5em;color:#cbd5e1">${esc(t.title)}</span>`;
-  $("showState").textContent = `${$("stateChip").textContent} · ${$("timer").firstChild.textContent}초`;
+  $("showState").textContent = `${$("stateChip").textContent} · ${$("timer").firstChild.textContent}초 · 남은 시간 ${$("turn").textContent.replace("⏱ ", "")}`;
   $("showRank").innerHTML = ranking().map((x, i) => `<tr><td>${["🥇", "🥈", "🥉"][i] ?? i + 1}</td><td>${esc(x.t.id)} <span style="color:#94a3b8;font-size:.7em">${esc(x.t.title)}</span></td><td class="t">${fmt(x.best.seconds)}</td></tr>`).join("") || `<tr><td style="color:#94a3b8">아직 기록이 없어요</td></tr>`;
 }
 $("showBtn").onclick = () => { $("show").hidden = false; renderShow(); };

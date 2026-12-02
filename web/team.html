@@ -40,6 +40,13 @@
   .roles { display: flex; gap: 6px; flex-wrap: wrap; font-size: 12px; margin-top: 8px; }
   .roles span { background: #1e293b; border-radius: 999px; padding: 3px 9px; color: #cbd5e1; }
   @media (max-width: 1000px) { main.team { grid-template-columns: 1fr; } .right { max-height: none; position: static; } }
+  /* a school laptop (768 px tall): a shorter view and a tighter jog, so the gripper row stays on screen */
+  @media (max-height: 820px) and (min-width: 1001px) {
+    main.team { padding-top: 16px; gap: 10px; } .left { gap: 8px; }
+    .left .view { min-height: 300px; } .jogp { padding: 8px 12px; } .jog { gap: 4px; } .runbar { padding: 6px 10px; }
+  }
+  @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(250,204,21,.7); } 50% { box-shadow: 0 0 0 10px rgba(250,204,21,0); } }
+  .btn.pulse { animation: pulse 1.4s ease-out infinite; }
 </style>
 </head>
 <body>
@@ -48,9 +55,11 @@
   <label>팀 <select id="team"></select></label>
   <label>팀 이름 <input id="nick" maxlength="16" placeholder="예: 로보캅" size="10"></label>
   <label>미션 <select id="mission"></select></label>
+  <span class="chip" id="progress" title="시뮬에서 성공한 미션 수"></span>
   <span class="sp"></span>
-  <a href="pro.html#curriculum">과정 안내</a>
+  <button class="btn sm" id="helpBtn" style="background:#1e293b;color:#fff;border-color:#334155">❓ 사용법</button>
   <a href="words.html" target="_blank">📖 용어집</a>
+  <a href="pro.html#curriculum">과정 안내</a>
   <button class="btn accent" id="submitBtn">📤 스테이션에 제출</button>
 </header>
 
@@ -59,11 +68,13 @@
     <div class="view">
       <div class="stage3d" id="stage" aria-label="SO-101 로봇 팔 3D 디지털 트윈"></div>
       <div class="over"><span class="chip y" id="missionChip"></span><span class="chip" id="goalChip"></span><span class="sp"></span><span class="chip" id="stateChip">편집 중</span></div>
+      <div class="hint" id="hint" hidden></div>
       <div class="result" id="result" hidden></div>
     </div>
     <div class="runbar panel">
-      <button class="btn go" id="runBtn">▶ 시뮬 실행</button>
-      <button class="btn" id="stopBtn" disabled>■ 멈춤</button>
+      <button class="btn go" id="runBtn" title="처음부터 끝까지 (Ctrl+Enter)">▶ 시뮬 실행</button>
+      <button class="btn" id="stepBtn" title="한 줄만 실행하고 멈춰요: 어디서 틀렸는지 찾을 때 (Ctrl+.)">⏭ 한 줄씩</button>
+      <button class="btn" id="stopBtn" disabled title="Esc">■ 멈춤</button>
       <select id="rate" aria-label="재생 속도"><option value="1">실제 속도</option><option value="2">2배 빠르게</option><option value="4">4배 빠르게</option></select>
       <button class="btn" id="homeBtn" title="3D 로봇을 준비 자세로, 큐브를 제자리로">⟲ 처음으로</button>
       <span class="sp"></span>
@@ -99,6 +110,21 @@
     <div class="code" id="subCode"></div>
     <p style="margin:8px 0 0"><button class="btn sm" data-copy="subCode">코드 복사</button>
       <span class="sp"></span><button class="btn sm" id="subClose" style="float:right">닫기</button></p>
+  </div>
+</dialog>
+
+<dialog id="guideDlg" class="guide" aria-labelledby="guideTitle">
+  <div class="in">
+    <h3 id="guideTitle">🦾 팀 작업대 사용법</h3>
+    <p class="dim" style="margin:0">로봇 팔에게 일을 가르치는 프로그램(JOB)을 만들어 진짜 로봇이 있는 스테이션에 보내요.</p>
+    <ol>
+      <li><span><b>자세 잡기 (티칭)</b>아래 <b>🕹 조그</b>로 3D 로봇을 움직여요. 3D 아래의 <b>🎯 클릭 이동</b>을 켜고 큐브를 누르면 손끝이 그 위로 가요.</span></li>
+      <li><span><b>포인트 저장</b>자세가 맞으면 오른쪽 <b>📍 현재 자세 저장</b>. 이름은 눌러서 바꿀 수 있어요(예: 접근A).</span></li>
+      <li><span><b>프로그램 만들기</b><b>+ MOVJ</b>(관절 이동), <b>+ MOVL</b>(직선 이동), <b>+ 집게 열기/닫기</b>로 순서를 쌓아요. 줄을 누르면 그 줄이 끝난 자세가 3D에 보여요.</span></li>
+      <li><span><b>시뮬로 확인</b><b>▶ 시뮬 실행</b> 또는 <b>⏭ 한 줄씩</b>. 실패하면 💡 이유가 나와요. 실수는 <b>↶ 되돌리기</b>(<span class="kbd">Ctrl</span>+<span class="kbd">Z</span>).</span></li>
+      <li><span><b>제출</b>성공하면 <b>📤 스테이션에 제출</b> → 링크를 선생님이 정한 곳에 붙여 넣어요.</span></li>
+    </ol>
+    <p style="display:flex;gap:8px;flex-wrap:wrap;margin:0"><button class="btn accent" id="guideClose">시작하기</button><button class="btn" id="guideExample">📘 예제부터 보기</button></p>
   </div>
 </dialog>
 

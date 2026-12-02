@@ -14,7 +14,7 @@ const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 function setLevel(l) {
   st.level = l; save();
   document.body.className = `l${l}`;
-  document.querySelectorAll(".levels button").forEach((b) => b.classList.toggle("on", +b.dataset.l === l));
+  document.querySelectorAll(".levels button").forEach((b) => { b.classList.toggle("on", +b.dataset.l === l); b.setAttribute("aria-pressed", String(+b.dataset.l === l)); });
   window.dispatchEvent(new Event("level"));
 }
 document.querySelectorAll(".levels button").forEach((b) => (b.onclick = () => setLevel(+b.dataset.l)));
@@ -99,6 +99,7 @@ for (const box of document.querySelectorAll(".quiz")) {
     div.querySelectorAll("button").forEach((b) => (b.onclick = () => {
       const ok = +b.dataset.i === item.a;
       b.classList.remove("wrong"); void b.offsetWidth;
+      if (ok) div.querySelectorAll(".wrong").forEach((x) => x.classList.remove("wrong"));   // the right answer clears the red
       b.classList.add(ok ? "right" : "wrong");
       div.querySelector(".why").textContent = ok ? `⭕ 정답! ${item.why}` : "❌ 다시 생각해 봐요. 로비의 설명에 힌트가 있어요!";
       if (ok) { right.add(qi); if (right.size === qs.length) earn(s); }

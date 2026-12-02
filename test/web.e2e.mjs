@@ -249,8 +249,25 @@ try {
   const words = await page.evaluate(() => ({ count: document.getElementById("count").textContent, cards: document.querySelectorAll(".term").length }));
   expect(pro.units === 10 && pro.words >= 50 && words.cards >= 3 && /\/ 6\d개/.test(words.count),
     `course: 10 units with ${pro.words} glossary links; the glossary finds ${words.cards} terms for 사이클 (${words.count})`);
+  // the student classroom's last mission (the student guide's Stage 6 link) opens; beyond it, the full app
+  await page.goto(new URL("kids.html?lesson=10", BASE).href);
+  await page.waitForFunction(() => /MISSION 10 \/ 10/.test(document.getElementById("mission")?.textContent ?? ""), null, { timeout: 15000 }).catch(() => {});
+  const kids10 = await page.evaluate(() => document.getElementById("mission").textContent);
+  await page.goto(new URL("kids.html?lesson=14", BASE).href);
+  await page.waitForURL(/app\.html\?lesson=14/, { timeout: 15000 }).catch(() => {});
+  expect(/MISSION 10 \/ 10/.test(kids10) && /app\.html\?lesson=14/.test(page.url()), `student classroom: mission 10 opens, lesson 14 goes to the full app (${page.url().split("/").pop()})`);
+  // the team workbench: the first visit shows the guide; a wrong program says why it failed; undo takes it back
   await page.goto(new URL("team.html?mission=pick", BASE).href);
   await page.waitForFunction(() => window.webrobotTeam);
+  const guided = await page.$eval("#guideDlg", (d) => d.open);
+  await page.click("#guideClose");
+  await page.click('[data-a="teach"]'); await page.click('[data-add="MOVJ"]'); await page.click('[data-add="CLOSE"]');
+  await page.selectOption("#rate", "4"); await page.click("#runBtn");
+  await page.waitForFunction(() => !document.getElementById("hint").hidden, null, { timeout: 60000 });
+  const hint = await page.textContent("#hint");
+  await page.keyboard.press("Control+z"); await page.keyboard.press("Control+z"); await page.keyboard.press("Control+z");
+  const undone = await page.evaluate(() => { const p = window.webrobotTeam.editor.get(); return p.points.length + p.steps.length; });
+  expect(guided && /큐브 중심에서 [\d.]+ cm/.test(hint) && undone === 0, `team workbench: guide on the first visit, a failed pick says why (${hint.slice(0, 60)}…), three undos empty it`);
   await page.selectOption("#team", "3팀");
   await page.click("#exampleBtn"); await page.selectOption("#rate", "4"); await page.click("#runBtn");
   await page.waitForFunction(() => !document.getElementById("result").hidden, null, { timeout: 60000 });

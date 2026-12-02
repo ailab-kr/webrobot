@@ -121,6 +121,12 @@
   .strip .tech i { width: 8px; height: 8px; border-radius: 2px; background: var(--grad); transform: rotate(45deg); }
 
   /* stats */
+  /* the start chooser in the hero: students go to their pages, not straight into the full app */
+  .who { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 18px; position: relative; z-index: 2; }
+  .who > span { font-size: 13.5px; color: var(--dim); margin-right: 2px; }
+  .who a { display: inline-flex; flex-direction: column; padding: 8px 14px; border-radius: 12px; border: 1px solid var(--line2); background: rgba(16,21,30,.82); color: var(--fg); text-decoration: none; font-weight: 700; font-size: 14.5px; line-height: 1.25; }
+  .who a small { font-weight: 500; font-size: 12px; color: var(--dim); }
+  .who a:hover, .who a:focus-visible { border-color: var(--cyan); outline: none; }
   /* the philosophy: the hand's history, what we believe, what we do */
   #vision { padding: 110px 0 90px; border-bottom: 1px solid var(--line); }
   #vision h2 .o { color: var(--orange); }
@@ -317,6 +323,13 @@
         <a class="btn primary" href="app.html">무료로 시작하기 <span class="arr">→</span></a>
         <a class="btn" href="#how">작동 방식 보기</a>
       </div>
+      <nav class="who" aria-label="나에게 맞는 시작점">
+        <span>어디서 시작할까요?</span>
+        <a href="learn.html">🎒 초·중·고 학생 <small>가이드부터</small></a>
+        <a href="kids.html">🤖 학생용 교실 <small>미션 바로</small></a>
+        <a href="pro.html">🏭 특성화고 <small>로봇 공정 실무</small></a>
+        <a href="app.html">🧑‍💻 선생님·개발자 <small>전체 앱</small></a>
+      </nav>
       <div class="fine"><span>크롬 · 엣지</span><span>회원가입 없음</span><span>로봇 없어도 시작</span></div>
     </div>
   </div>

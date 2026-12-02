@@ -185,8 +185,11 @@
     main { grid-template-columns: 1fr; } .stage { position: relative; top: 0; }
     .top .brand small, .top .hide-sm { display: none; }
   }
+  a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+  /* a phone: the top bar wraps instead of pushing the page sideways; the wake-up choices scroll */
   @media (max-width: 560px) {
-    .brand { font-size: 0; gap: 0; } .top .in { gap: 6px; padding: 0 10px; }
+    .brand { font-size: 0; gap: 0; } .top .in { gap: 6px; padding: 6px 10px; height: auto; min-height: 62px; flex-wrap: wrap; }
+    .wake { overflow: auto; }
     .levels button { padding: 5px 8px; font-size: 12.5px; } .pill { padding: 4px 9px; font-size: 12.5px; }
     .choices { grid-template-columns: 1fr; } .sliders { grid-template-columns: 1fr; }
   }

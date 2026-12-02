@@ -85,7 +85,22 @@
   .show td.t { font-family: var(--mono); font-weight: 800; color: var(--accent); text-align: right; }
   .show .x { position: absolute; right: 24px; top: 18px; }
   .gate { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(5,8,12,.92); z-index: 60; color: #fff; text-align: center; padding: 30px; }
-  @media (max-width: 1280px) { main.station { grid-template-columns: 250px minmax(0, 1fr) 380px; } .flow { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .center .viewbar { top: 48px; bottom: auto; }       /* the team's name and the timer own the bottom corners */
+  .turnbox { padding: 8px; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .turnbox input { width: 42px; font: inherit; font-size: 13px; padding: 3px 4px; border-radius: 6px; border: 1px solid var(--line); background: var(--soft); color: var(--ink); margin-right: 2px; }
+  .turnbox #turn { font: 800 14px var(--mono); }
+  .reasons { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 12px; }
+  .reasons button { font: inherit; font-size: 12px; padding: 3px 8px; border-radius: 999px; border: 1px solid #7f1d1d; background: #2a1215; color: #fecaca; cursor: pointer; }
+  .reasons button:hover { background: #7f1d1d; }
+  /* a school laptop or a 1366 projector: narrower side columns, the five steps in compact cards */
+  @media (max-width: 1500px) {
+    main.station { grid-template-columns: 230px minmax(0, 1fr) 380px; gap: 10px; padding: 16px 10px 10px; }
+    .flow { gap: 6px; } .fs { padding: 8px; font-size: 12px; } .fs h4 { font-size: 12.5px; } .fs label { font-size: 11.5px; }
+    .fs .btn.sm { padding: 5px 6px; font-size: 12px; } .now .who { font-size: 28px; } .timer { font-size: 32px; }
+    .bar { gap: 8px; } .bar .brand small { display: none; }
+    .col > .panel > header .dim { display: none; }
+  }
+  @media (max-height: 820px) { .center .view { min-height: 220px; } .tcard { padding: 6px 9px; } .inbox textarea { height: 40px; } }
 </style>
 </head>
 <body class="dark">
@@ -116,7 +131,12 @@
     <section class="panel" style="flex:1;min-height:0;display:flex;flex-direction:column">
       <header><b>팀 보드</b><span class="dim" style="font-size:12px">순서대로 스테이션에</span><span class="sp"></span><button class="btn sm" id="addTeam">+ 팀</button></header>
       <div class="board" id="board"></div>
-      <div style="padding:8px;border-top:1px solid var(--line)"><button class="btn sm" id="nextTeam" style="width:100%;justify-content:center">다음 팀 ▶</button></div>
+      <div class="turnbox">
+        <span class="chip" id="turn">⏱ 6:00</span>
+        <label class="dim" title="팀당 스테이션 시간(분)"><input id="turnMin" type="number" min="1" max="30" value="6">분</label>
+        <button class="btn sm" id="turnBtn">▶ 시작</button>
+        <button class="btn sm accent" id="nextTeam" style="margin-left:auto">다음 팀 ▶</button>
+      </div>
     </section>
   </div>
 
@@ -138,7 +158,8 @@
         <label><input type="checkbox" class="ok3"> 큐브·매트 위치, 속도 확인</label></div>
       <div class="fs" id="f4"><h4><span class="n">4</span>실물 실행</h4><div class="msg" id="f4msg">로봇을 연결하세요</div><button class="btn sm go" id="realRunBtn" disabled>▶ 실물 실행</button></div>
       <div class="fs" id="f5"><h4><span class="n">5</span>판정</h4><div class="msg" id="f5msg">실행 후 선생님이 판정</div>
-        <div style="display:flex;gap:6px"><button class="btn sm" id="passBtn" disabled style="flex:1">✅ 성공</button><button class="btn sm" id="failBtn" disabled style="flex:1">❌ 실패</button></div></div>
+        <div style="display:flex;gap:6px"><button class="btn sm" id="passBtn" disabled style="flex:1">✅ 성공</button><button class="btn sm" id="failBtn" disabled style="flex:1">❌ 실패</button></div>
+        <div class="reasons" id="reasons" hidden><span class="dim">실패 원인:</span><button>위치 어긋남</button><button>못 잡음</button><button>떨어뜨림</button><button>부딪힘·정지</button><button>연결·통신</button><button>기타</button></div></div>
     </div>
   </div>
 
