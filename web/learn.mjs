@@ -1,7 +1,10 @@
 // The student guide (learn.html): grade levels, six hands-on labs, quizzes with badges, a printable certificate.
 // Everything runs in the page; the missions link to the app (app.html?lesson=N).
+import { drawHands } from "./hands.mjs";
+
 const $ = (id) => document.getElementById(id);
 const KEY = "webrobot.learn.v1";
+drawHands($("storyHands"), { theme: "light", accent: "#f43f5e", labels: ["옛날 옛적 · 돌을 쥔 손", "오래전 · 도구를 쥔 손", "지금 · AI를 쓰는 손", "이제 · AI의 손"] });
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
 let st = { level: 1, badges: {}, name: "" };
 try { st = { ...st, ...JSON.parse(localStorage.getItem(KEY)) }; } catch {}

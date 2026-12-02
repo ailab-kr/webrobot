@@ -121,6 +121,23 @@
   .strip .tech i { width: 8px; height: 8px; border-radius: 2px; background: var(--grad); transform: rotate(45deg); }
 
   /* stats */
+  /* the philosophy: the hand's history, what we believe, what we do */
+  #vision { padding: 110px 0 90px; border-bottom: 1px solid var(--line); }
+  #vision h2 .o { color: var(--orange); }
+  .handsrow { position: relative; height: 260px; margin: 44px 0 10px; }
+  .handsrow svg { width: 100%; height: 100%; display: block; }
+  .beliefs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; margin-top: 30px; }
+  .belief { background: var(--ink); padding: 26px 24px; }
+  .belief .k { font: 600 12px/1 var(--mono); color: var(--orange); letter-spacing: .1em; }
+  .belief h3 { font-size: 19px; line-height: 1.35; margin: 10px 0 8px; letter-spacing: -0.01em; }
+  .belief p { color: var(--dim); font-size: 14.5px; margin: 0; }
+  .verbs { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; align-items: center; }
+  .verbs .v { border: 1px solid var(--line2); border-radius: 999px; padding: 9px 16px; font-size: 15px; color: var(--fg); }
+  .verbs .v i { font-style: normal; font-size: 12px; color: var(--dim); margin-left: 8px; }
+  .verbs .v.now { border-color: var(--orange); }
+  .verbs .v.now i { color: var(--orange); }
+  @media (max-width: 900px) { .beliefs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 560px) { .beliefs { grid-template-columns: minmax(0, 1fr); } .handsrow { height: 360px; } }
   .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; margin-top: 70px; }
   .stat { background: var(--ink); padding: 34px 30px; }
   .stat .n { font-size: clamp(40px, 4.4vw, 60px); font-weight: 800; letter-spacing: -0.04em; line-height: 1; }
@@ -270,13 +287,13 @@
       <span>Web<b>Robot</b></span>
     </a>
     <div class="links">
+      <a href="#vision">우리의 철학</a>
       <a href="#why">왜 WebRobot</a>
       <a href="#how">작동 방식</a>
       <a href="#lessons">커리큘럼</a>
       <a href="#gpu">GPU</a>
       <a href="#schools">학교 도입</a>
       <a href="learn.html">학생 가이드</a>
-    <a href="kids.html">학생용 교실</a>
       <a href="kids.html">학생용 교실</a>
     </div>
     <span class="sp"></span>
@@ -323,6 +340,27 @@
   </div>
 </div>
 
+<section id="vision">
+  <div class="wrap">
+    <div class="eyebrow reveal">우리의 철학</div>
+    <h2 class="reveal d1">사람은 손으로 똑똑해졌습니다.<br><span class="g">이제 AI에게 </span><span class="o">손</span><span class="g">을.</span></h2>
+    <p class="sub reveal d2">약 250만 년 전, 손으로 돌을 쥔 인류가 나타났고 손을 쓰는 일이 지능을 키웠습니다. 이제 처음으로 AI가 손을 갖기 시작합니다. 로봇은 주인공이 아니라, AI가 물리 세계를 배우는 손입니다. WebRobot은 누구나 그 손을 연결하고, 가르치고, 나눌 수 있게 합니다.</p>
+    <div class="handsrow reveal d2" id="handsrow" role="img" aria-label="손의 역사: 돌을 쥔 손, 도구를 쥔 손, AI를 쓰는 손, 그리고 AI가 쓰는 로봇의 손"></div>
+    <div class="beliefs">
+      <div class="belief reveal"><span class="k">01</span><h3>지능은 손에서 자란다</h3><p>AI도 직접 만지고 해 볼 때 가장 빠르고 확실하게 배웁니다. 사람이 그랬던 것처럼.</p></div>
+      <div class="belief reveal d1"><span class="k">02</span><h3>로봇은 AI의 손이다</h3><p>우리가 키우는 것은 똑똑한 로봇이 아니라, 로봇의 손으로 배우는 똑똑한 AI입니다.</p></div>
+      <div class="belief reveal d2"><span class="k">03</span><h3>누구나 AI를 가르친다</h3><p>비싼 장비와 전문 지식 없이, 손으로 몇 번 보여 주는 것만으로 AI를 가르칩니다.</p></div>
+      <div class="belief reveal d3"><span class="k">04</span><h3>안전이 첫 번째 규칙</h3><p>정해진 범위, 천천히, 언제든 멈춤, 그리고 시뮬레이션에서 먼저. 선택이 아니라 기본입니다.</p></div>
+    </div>
+    <div class="verbs reveal">
+      <span class="v now">연결한다<i>지금 동작</i></span>
+      <span class="v now">가르친다<i>레슨 14·15</i></span>
+      <span class="v">나눈다<i>다음</i></span>
+      <a class="btn small" href="app.html?lesson=14">로봇에게 직접 가르쳐 보기 <span class="arr">→</span></a>
+    </div>
+  </div>
+</section>
+
 <section id="why">
   <div class="wrap">
     <div class="eyebrow reveal">왜 WebRobot</div>
@@ -355,7 +393,7 @@
 
     <div class="stats">
       <div class="stat reveal"><div class="n" data-count="0">0<small>개</small></div><div class="t">학생 PC에 설치할 프로그램</div></div>
-      <div class="stat reveal d1"><div class="n" data-count="10">10<small>개</small></div><div class="t">바이트 통신부터 GPU까지, 단계별 레슨</div></div>
+      <div class="stat reveal d1"><div class="n" data-count="15">15<small>개</small></div><div class="t">바이트 통신부터 AI 학습까지, 단계별 레슨</div></div>
       <div class="stat reveal d2"><div class="n" data-count="1">1<small>개</small></div><div class="t">진짜 로봇에 필요한 것: USB 케이블</div></div>
       <div class="stat reveal d3"><div class="n" data-count="80">80<small>배</small></div><div class="t">GPU 가속, 내장 그래픽 실측</div></div>
     </div>
