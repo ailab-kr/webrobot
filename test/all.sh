@@ -14,7 +14,7 @@ timeout 600 node test/clamp.e2e.mjs 2>&1 | grep -E 'PASS|FAIL'
 echo "== real-arm paths (a serial port that fails now and then; two arms; calibration by hand)"
 timeout 600 node test/bridge.faults.e2e.mjs 2>&1 | grep -E 'PASS|FAIL'
 FAULT_EVERY=50 timeout 600 node test/teleop.e2e.mjs 2>&1 | grep -E 'teleop|exit|PASS|FAIL'
-timeout 900 node test/calibrate.e2e.mjs 2>&1 | grep -E 'reads|teleop|PASS|FAIL'
+timeout 900 node test/calibrate.e2e.mjs 2>&1 | grep -E 'reads|teleop|folded|PASS|FAIL'
 echo "== imitation learning (record demos, train with sim/genesis/arena/learn.py, run the policy; LEARN_PY = a python with torch)"
 timeout 900 node test/learn.e2e.mjs 2>&1 | grep -E 'trained|follows|PASS|FAIL'
 echo "== lessons (guest/lessons against the simulator, under Node)"

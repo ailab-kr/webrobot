@@ -14,6 +14,7 @@ FAST = os.environ.get("CAL_FAST") == "1"       # the tests move a simulated arm 
 STILL_S = 1.0 if FAST else 2.0                 # held still this long = "ready"
 RANGE_S = 6.0 if FAST else 25.0
 TIMEOUT_S = 40.0 if FAST else 60.0
+EDGE_DEG = 20.0                                # the L pose is at least this far from both ends of lift and elbow
 # which way is "+" for each joint (the simulator's convention: see so101.fk): what to ask the person to do
 PLUS = {
     "shoulder_pan": "팔 전체를 (로봇이 볼 때) 왼쪽으로 30° 정도 돌리세요",
@@ -60,7 +61,8 @@ def calibrate(dev, role):
         arm.torque_off()                     # the person moves it: no torque (hold it, it may sag)
         print("팔로워 팔의 힘을 껐어요. 팔이 처질 수 있으니 손으로 받쳐 주세요.")
     ref = wait_still(arm, "1) 기준 자세(L자): 위팔은 똑바로 위, 아래팔과 그리퍼는 앞으로 수평, "
-                          "그리퍼는 닫고 손목 회전은 가운데. 이 자세로 2초 멈추세요.")
+                          "그리퍼는 닫고 손목 회전은 가운데. 이 자세로 2초 멈추세요.\n"
+                          "   (팔을 접어 둔 보관 자세가 아니에요: 접혀 있으면 먼저 펴서 'ㄱ'자로 만드세요)")
     print("   ✓ 기준 자세를 기록했어요.")
     print("2) 방향: 관절마다 '+' 방향으로 움직였다가 돌아오세요.")
     sign = {n: wait_moved(arm, n, ref) for n in PLUS}
@@ -81,6 +83,16 @@ def calibrate(dev, role):
         note = "   ! 범위가 좁아요: 이 관절을 더 크게 움직여 다시 해 보세요" if span < 30 and n != "wrist_roll" else ""
         print(f"   {n:14s} {min(a, b):+6.0f}° … {max(a, b):+6.0f}°{note}")
     arm.port.closePort()
+    # In the L pose the upper arm and the forearm can turn a long way both ways. If "0" sits at one end of the range,
+    # the reference was another pose (most often the folded rest pose, where both are against their stops).
+    odd = [n for n in ("shoulder_lift", "elbow_flex")
+           if min(ref[n] - lo[n], hi[n] - ref[n]) < EDGE_DEG * STEPS_PER_DEG]
+    if odd:
+        raise SystemExit(
+            f"\n! 저장하지 않았어요: {', '.join(odd)}의 기준(0°)이 움직일 수 있는 범위의 끝에 붙어 있어요.\n"
+            "  기준 자세가 L자가 아니었던 것 같아요. 팔을 접어 둔 자세는 기준 자세가 아니에요.\n"
+            "  위팔을 똑바로 세우고, 아래팔과 그리퍼를 앞으로 수평으로 한 L자 자세에서 다시 시작해 주세요.\n"
+            "  (3단계에서 관절을 양쪽 끝까지 움직이지 않았을 때도 이렇게 나와요.)")
     return cal
 
 
