@@ -10,7 +10,7 @@ import { FeetechBus } from "../src/bus-client.mjs";
 import { guestWriteScripts } from "./guest-files.mjs";
 
 // Printed at every start, so a screenshot tells which version ran (a browser may keep an older copy for a while).
-export const VERSION = "v2026.12.03-d";
+export const VERSION = "v2026.12.03-e";
 import { LESSON_FILES } from "./workspace.mjs";
 
 // Paths relative to this module, so the pages work from any directory (a dev server, GitHub Pages, a USB stick).

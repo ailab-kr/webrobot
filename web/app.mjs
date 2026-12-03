@@ -199,6 +199,10 @@ function applyUi() {
   $("layout").classList.toggle("noExplorer", !ui.explorer);
   $("layout").classList.toggle("noView", ui.view === "off");
   $("layout").classList.toggle("bigView", ui.view === "big");
+  if (!ui.code) ui.full = false;                                     // the full screen is the code's: closing the code ends it
+  $("layout").classList.toggle("codeFull", !!ui.full);
+  $("codeFull").setAttribute("aria-pressed", !!ui.full);
+  $("codeFull").innerHTML = ui.full ? '⤡<span class="lbl"> 작게 보기</span>' : '⤢<span class="lbl"> 전체 보기</span>';
   $("work").classList.toggle("code", ui.code);
   $("work").classList.toggle("cmd", ui.cmd);
   $("codeToggle").setAttribute("aria-pressed", ui.code); $("cmdToggle").setAttribute("aria-pressed", ui.cmd);
@@ -213,6 +217,8 @@ $("toggleExplorer").onclick = () => {
   else setUi({ explorer: !ui.explorer });
 };
 $("codeToggle").onclick = () => setUi({ code: !ui.code });
+$("codeFull").onclick = () => setUi({ code: true, full: !ui.full });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !e.defaultPrevented && ui.full && !document.querySelector("dialog[open]")) setUi({ full: false }); });
 $("cmdToggle").onclick = () => { setUi({ cmd: !ui.cmd }); if (ui.cmd) $("line").focus(); };
 $("viewBig").onclick = () => setUi({ view: ui.view === "big" ? "small" : "big" });
 $("viewHide").onclick = () => setUi({ view: "off" });
