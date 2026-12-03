@@ -82,6 +82,10 @@
   main.noExplorer { grid-template-columns: 0 minmax(360px, 1fr) var(--viewW, 340px); } main.noExplorer #explorer { display:none; }
   main.noView { --viewW: 0px; } main.noView #simPanel { display:none; }
   main.bigView { --viewW: 50%; }
+  /* the code full screen: only the editor and, below it, the result */
+  main.codeFull { grid-template-columns:1fr; }
+  main.codeFull #explorer, main.codeFull #simPanel, main.codeFull #lessonCard, main.codeFull #welcome { display:none; }
+  #codeFull[aria-pressed="true"] { color:var(--fg); border-color:var(--acc); background:#1f6feb22; }
   main.noExplorer { column-gap:8px; }
   #simPanel { align-self:start; max-height:100%; }
   main.bigView #simPanel { align-self:stretch; }
@@ -318,6 +322,7 @@
         <span class="sp"></span>
         <button id="resetFile" class="icon" title="원래 코드로 되돌리기">↺<span class="lbl"> 원래대로</span></button>
         <button id="downloadFile" class="icon" title="이 파일을 내 PC로 내려받기">⬇<span class="lbl"> 내려받기</span></button>
+        <button id="codeFull" class="icon" aria-pressed="false" title="코드 편집기를 화면 가득 (Esc: 작게 보기)">⤢<span class="lbl"> 전체 보기</span></button>
       </div>
       <div id="editor"></div>
     </div>

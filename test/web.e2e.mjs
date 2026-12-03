@@ -99,6 +99,13 @@ try {
   expect(await page.isVisible('.tab.active .dot') && !(await page.isDisabled("#resetFile")), "an edited lesson is marked, and can be reset");
   await page.click("#resetFile"); await page.waitForTimeout(200);
   expect(!(await page.evaluate(() => window.webrobotEditor.text.includes("EDITED_OK"))), "↺ 원래대로 restores the lesson");
+  // the code full screen: only the editor and the result; Esc brings the rest back
+  const ew0 = await page.$eval("#editor", (e) => e.getBoundingClientRect().width);
+  await page.click("#codeFull"); await page.waitForTimeout(200);
+  const ew1 = await page.$eval("#editor", (e) => e.getBoundingClientRect().width);
+  const fullHides = !(await page.isVisible("#explorer")) && !(await page.isVisible("#simPanel")) && await page.isVisible("#runFile") && await page.isVisible("#term");
+  await page.keyboard.press("Escape"); await page.waitForTimeout(200);
+  expect(ew1 - ew0 > 300 && fullHides && await page.isVisible("#explorer"), `code full screen: editor ${Math.round(ew0)} -> ${Math.round(ew1)} px, ▶ and the result stay, Esc restores`);
   await page.click("#codeToggle");                 // closed again: the error below must open it by itself
 
   // a new file with an error: the traceback links to the line, the editor marks it
