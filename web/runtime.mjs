@@ -10,7 +10,7 @@ import { FeetechBus } from "../src/bus-client.mjs";
 import { guestWriteScripts } from "./guest-files.mjs";
 
 // Printed at every start, so a screenshot tells which version ran (a browser may keep an older copy for a while).
-export const VERSION = "v2026.12.03-b";
+export const VERSION = "v2026.12.03-c";
 import { LESSON_FILES } from "./workspace.mjs";
 
 // Paths relative to this module, so the pages work from any directory (a dev server, GitHub Pages, a USB stick).
@@ -72,12 +72,24 @@ export function createRuntime(hooks = {}) {
   const joints = new Map(SO101_JOINTS.map((n, k) => [k + 1, { name: n, pos: 2048 }]));
   const toDev = new FrameParser(), toGuest = new FrameParser();
   let pendingRead = null;   // { addr, len } of the last read the guest asked for
+  // positions are sign and magnitude (bit 15 = minus): a motor with a Homing_Offset reads below 0 past its origin
+  const signed = (lo, hi) => { const v = lo | (hi << 8); return v & 0x8000 ? -(v & 0x7fff) : v; };
+  let lastRead = 0;
   function tap(dir, bytes) {
     if (dir === "toDevice") {
-      for (const f of toDev.feed(bytes)) if (f.code === INST.SYNC_READ || f.code === INST.READ) pendingRead = { addr: f.params[0], len: f.params[1] };
+      for (const f of toDev.feed(bytes)) {
+        if (f.code === INST.SYNC_READ || f.code === INST.READ) pendingRead = { addr: f.params[0], len: f.params[1] };
+        // a program streaming goals (move_to, play) and reading nothing: show the goals, so the view moves with it
+        else if (f.code === INST.SYNC_WRITE && f.params[0] === STS.Goal_Position[0] && f.params[1] === 2 && performance.now() - lastRead > 300) {
+          for (let k = 2; k + 2 < f.params.length; k += 3) if (joints.has(f.params[k])) joints.get(f.params[k]).pos = signed(f.params[k + 1], f.params[k + 2]);
+        }
+      }
     } else {
       for (const f of toGuest.feed(bytes)) {
-        if (pendingRead?.addr === STS.Present_Position[0] && f.params.length === 2 && joints.has(f.id)) joints.get(f.id).pos = f.params[0] | (f.params[1] << 8);
+        if (pendingRead?.addr === STS.Present_Position[0] && f.params.length === 2 && joints.has(f.id)) {
+          joints.get(f.id).pos = signed(f.params[0], f.params[1]);
+          lastRead = performance.now();
+        }
       }
     }
   }

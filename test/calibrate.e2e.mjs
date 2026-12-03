@@ -88,6 +88,31 @@ const wantPan = BUILD.follower.zero + 30 * D;
 const teleOk = /같은 각도로 움직입니다/.test(t.stdout) && Math.abs(fPanMax - wantPan) < 15;
 console.log(`teleop: follower pan goal reached ${fPanMax} (want about ${Math.round(wantPan)})`);
 
-const ok = saved && refused && readOk && teleOk;
+// the library's safety around torque-on, and its streaming API, on the calibrated follower
+pose("follower"); set("follower", 1, BUILD.follower.zero + 140 * D);          // pan far outside its recorded range
+const lib = await vm.exec("sh", ["-c", `cd /tmp && HOME=/tmp/calhome WEBROBOT_REAL=1 PYTHONPATH=/work/lessons python3 -c '
+from so101 import Arm, signed, unsigned
+print("SIGN", signed(0x83B6), unsigned(-950) == 0x83B6, signed(2048))
+try:
+    with Arm() as arm:
+        print("TORQUE ON")
+except RuntimeError as e:
+    print("REFUSED", "토크" in str(e))
+' 2>&1`], { user: "user" });
+const torque = follower.servos.get(1).mem[40];
+pose("follower");
+const lib2 = await vm.exec("sh", ["-c", `cd /tmp && HOME=/tmp/calhome WEBROBOT_REAL=1 PYTHONPATH=/work/lessons python3 -c '
+from so101 import Arm
+arm = Arm(); lim = arm.limits()["shoulder_pan"]
+print("LIMITS", round(lim["min"]), round(lim["max"]), lim["max_speed"], lim["max_accel"])
+with arm:
+    g = arm.stream({"shoulder_pan": 60}, hz=30)
+    print("STREAM", round(g["shoulder_pan"], 1))
+' 2>&1`], { user: "user" });
+const libOk = /SIGN -950 True 2048/.test(lib.stdout) && /REFUSED True/.test(lib.stdout) && !torque
+  && /LIMITS -87 87 180\.0 439/.test(lib2.stdout) && /STREAM 6\.0/.test(lib2.stdout);
+console.log(`library: ${lib.stdout.trim().split("\n").join(" | ")} | torque ${torque} | ${lib2.stdout.trim().split("\n").join(" | ")}`);
+
+const ok = saved && refused && readOk && teleOk && libOk;
 console.log(ok ? "PASS" : "FAIL");
 process.exit(ok ? 0 : 1);
