@@ -6,7 +6,7 @@ import os
 import time
 
 import scservo_sdk as scs
-from so101 import FOLLOWER, LEADER, JOINTS, PRESENT, to_deg
+from so101 import FOLLOWER, LEADER, JOINTS, PRESENT, signed, to_deg, unsigned
 
 VOLTAGE, TEMPERATURE = 62, 63          # STS3215 memory: present voltage (0.1 V), temperature (deg C)
 MAX_TORQUE, MODE, TORQUE, TORQUE_LIMIT, GOAL = 16, 33, 40, 48, 42
@@ -41,10 +41,11 @@ def nudge(port, pk, i, sync, steps=114):
     def goal(v):
         if sync:
             w = scs.GroupSyncWrite(port, pk, GOAL, 2)
-            w.addParam(i, [scs.SCS_LOBYTE(v), scs.SCS_HIBYTE(v)])
+            u = unsigned(v)
+            w.addParam(i, [scs.SCS_LOBYTE(u), scs.SCS_HIBYTE(u)])
             w.txPacket()
         else:
-            pk.write2ByteTxRx(port, i, GOAL, v)
+            pk.write2ByteTxRx(port, i, GOAL, unsigned(v))
 
     def load():
         v, c, _ = pk.read2ByteTxRx(port, i, LOAD)        # 0.1 % of full torque; bit 10 is the direction
@@ -55,6 +56,7 @@ def nudge(port, pk, i, sync, steps=114):
     if c != scs.COMM_SUCCESS:
         print(f"  {how}: ! 위치를 읽지 못했어요")
         return False
+    p0 = signed(p0)
     print(f"  {how}  (위치 · 힘%, 0.2초마다)")
     goal(p0)                                             # goal = here first: no jump when torque comes on
     _, err = pk.write1ByteTxRx(port, i, TORQUE, 1)
@@ -65,6 +67,7 @@ def nudge(port, pk, i, sync, steps=114):
         for _ in range(7):
             time.sleep(0.2)
             p, _, e = pk.read2ByteTxRx(port, i, PRESENT)
+            p = signed(p)
             errs |= e or 0
             trace.append(f"{p}·{load()}")
         g, _, _ = pk.read2ByteTxRx(port, i, GOAL)
@@ -119,7 +122,7 @@ def check(dev, role):
 
     def pose():
         if reader.txRxPacket() == scs.COMM_SUCCESS and all(reader.isAvailable(i, PRESENT, 2) for i in range(1, 7)):
-            return [to_deg(reader.getData(i, PRESENT, 2)) for i in range(1, 7)]
+            return [to_deg(signed(reader.getData(i, PRESENT, 2))) for i in range(1, 7)]
         return None
     # settings that let a motor answer but not move (a tool such as LeRobot may have changed them)
     moves = None

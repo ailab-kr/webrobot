@@ -362,7 +362,9 @@ async function runFile(path, { approved = false } = {}) {
   if (rt.source === "device") return refuse("기타 장치 모드에서는 레슨 대신 터미널에서 직접 실행하세요. 예: cd ~/ws/my && python3 파일.py");
   const l = lessonOf(p), real = rt.source === "serial" || rt.source === "serial2";
   if (l?.needs === "lerobot" && !rt.hasLeRobot) return refuse("이 레슨은 WebRobot 이미지(LeRobot 포함)에서만 실행됩니다.");
-  if (real && !approved && (l ? l.moves : true) && !confirm("실제 로봇팔이 움직일 수 있습니다. 각 관절은 시작 자세에서 최대 ±25°까지만, 절반 속도로 움직이고 끝나면 처음 자세로 돌아가 힘을 풉니다.\n\n팔 주변을 비웠나요?")) return null;
+  if (real && !approved && (l ? l.moves : true) && !confirm(`실제 로봇팔이 움직일 수 있습니다 (${p.split("/")[1]}). ` +
+    (rt.cal ? "각 관절은 보정한 범위 안에서만" : "각 관절은 시작 자세에서 최대 ±25°까지만") +
+    " 움직이고, 끝나면 처음 자세로 돌아가 힘을 풉니다.\n\n팔 주변을 비웠나요?")) return null;
   editor?.clearError();
   view?.clearTrail(); view?.clearCloud(); view?.setTargets([]); showBanner("");
   view?.setTrailMode("fade");                                              // each run draws its own path
