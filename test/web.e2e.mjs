@@ -65,7 +65,9 @@ try {
   expect(await page.evaluate(() => typeof WebAssembly.Suspending === "function"), "JSPI present");
 
   // before booting: welcome, explorer, editor with Python highlighting
-  await page.waitForSelector(".cm-editor .cm-line");
+  await page.waitForSelector(".cm-editor .cm-line", { state: "attached" });     // the code is closed at first
+  expect(!(await page.isVisible("#editor")) && !(await page.isVisible("#line")) && await page.isVisible("#runFile") && await page.isVisible("#lessonCard"),
+    "first view: the lesson and ▶ are shown; the code and the command line are closed");
   const files = await page.$$eval("#files .file[data-path]", (els) => els.map((e) => e.dataset.path));
   expect(files.filter((p) => p.startsWith("lessons/")).length === 19 && files.includes("my/hello.py"), `explorer: 15 lessons + so101.py + gpu.py + policy.py + jobkit.py + my/hello.py (${files.length} files)`);
   const colors = await page.$$eval(".cm-content span", (s) => new Set(s.map((e) => getComputedStyle(e).color)).size);
@@ -93,9 +95,11 @@ try {
   t = await term();
   expect(await runCount(`lessons/${L(1)}`) === before + 1, "a double click runs the file once");
   expect(/EDITED_OK/.test(t) && /수정한 코드/.test(t), "the edited code is what runs");
+  await page.click("#codeToggle");
   expect(await page.isVisible('.tab.active .dot') && !(await page.isDisabled("#resetFile")), "an edited lesson is marked, and can be reset");
   await page.click("#resetFile"); await page.waitForTimeout(200);
   expect(!(await page.evaluate(() => window.webrobotEditor.text.includes("EDITED_OK"))), "↺ 원래대로 restores the lesson");
+  await page.click("#codeToggle");                 // closed again: the error below must open it by itself
 
   // a new file with an error: the traceback links to the line, the editor marks it
   await page.click("#newFile");
@@ -106,19 +110,22 @@ try {
   await page.keyboard.press("F5");
   await idle();
   expect(await page.isVisible("#term a.err") && /오류 위치: my\/err_test\.py 4/.test(await term()), "an error links to my/err_test.py line 4");
-  expect(await page.isVisible(".cm-errorLine") && /오류/.test(await page.textContent("#sbRun")), "the editor marks the error line; the status bar says error");
+  expect(await page.isVisible(".cm-errorLine") && /오류/.test(await page.textContent("#sbRun")), "an error opens the code at the marked line; the status bar says error");
+  await page.click("#codeToggle");
   await page.hover('#files .file[data-path="my/err_test.py"]');
   await page.click('#files .file[data-path="my/err_test.py"] [data-act="delete"]');
   await page.waitForTimeout(300);
   expect(!(await page.$('#files .file[data-path="my/err_test.py"]')), "the file is deleted");
 
-  // resizable panels
+  // the 3D view: small by default, ⤢ makes it big, ✕ folds it away and 🤖 brings it back
   const w0 = (await page.$eval("#simPanel", (e) => e.getBoundingClientRect().width));
-  const g = await page.$eval("#gutterX", (e) => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
-  await page.mouse.move(g.x, g.y); await page.mouse.down(); await page.mouse.move(g.x + 220, g.y, { steps: 6 }); await page.mouse.up();
+  await page.click("#viewBig"); await page.waitForTimeout(300);
   const w1 = (await page.$eval("#simPanel", (e) => e.getBoundingClientRect().width));
-  expect(w1 - w0 > 150, `the 3D panel is resizable (${Math.round(w0)} -> ${Math.round(w1)} px)`);
-  await page.mouse.move(g.x + 220, g.y); await page.mouse.down(); await page.mouse.move(g.x, g.y, { steps: 6 }); await page.mouse.up();
+  await page.click("#viewBig"); await page.click("#viewHide"); await page.waitForTimeout(200);
+  const folded = !(await page.isVisible("#simPanel")) && await page.isVisible("#viewShow");
+  await page.click("#viewShow"); await page.waitForTimeout(300);
+  expect(w1 - w0 > 200 && folded && await page.isVisible("#simPanel"), `the 3D view: small ${Math.round(w0)} px, big ${Math.round(w1)} px, folds away and comes back`);
+  await page.click("#jointsBox summary");          // the joint table is closed by default
 
   // hand-guiding: torque is off, a slider moves the simulated joint, and the 3D tip follows
   expect(await page.evaluate(() => !!window.webrobotView && !!document.querySelector("#view canvas")), "the 3D view is up (WebGL)");
@@ -164,6 +171,7 @@ try {
   expect(/정지함/.test(await page.textContent("#sbRun")), "status bar: stopped");
 
   // the terminal: a command in ~/ws, then ↑ brings it back
+  await page.click("#cmdToggle");
   await page.fill("#line", "ls lessons | head -3"); await page.press("#line", "Enter"); await idle();
   await page.click("#line"); await page.press("#line", "ArrowUp");
   expect(/01_hello_servo\.py/.test(await term()) && (await page.inputValue("#line")) === "ls lessons | head -3", "terminal runs in ~/ws and keeps a history");
