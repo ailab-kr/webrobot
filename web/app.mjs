@@ -188,12 +188,38 @@ function splitter(gutter, { axis, cssVar, def, min, max, measure }) {
     if (d) { e.preventDefault(); set(cur + d); }
   });
 }
-splitter($("gutterX"), { axis: "x", cssVar: "--left", def: 42, min: 18, max: 75,
-  measure: (e) => { const r = $("layout").getBoundingClientRect(); return ((e.clientX - r.left - 8) / (r.width - 16)) * 100; } });
 splitter($("gutterY"), { axis: "y", cssVar: "--term", def: 34, min: 12, max: 75,
-  measure: (e) => { const r = $("ide").getBoundingClientRect(); return ((r.bottom - e.clientY) / r.height) * 100; } });
-$("toggleExplorer").onclick = () => { $("ide").classList.toggle("noExplorer"); store.set("webrobot.noExplorer", $("ide").classList.contains("noExplorer")); };
-if (store.get("webrobot.noExplorer", false)) $("ide").classList.add("noExplorer");
+  measure: (e) => { const r = $("work").getBoundingClientRect(); return ((r.bottom - e.clientY) / r.height) * 100; } });
+
+// ---- what is shown: the run column always; the program list, the code, the command line and the 3D size on demand ----
+// (code is mostly written with an AI helper now: the editor is closed until asked for, or until an error points into it)
+const ui = { explorer: true, code: false, cmd: false, view: "small", ...store.get("webrobot.ui", {}) };
+const narrow = () => matchMedia("(max-width: 1000px)").matches;
+function applyUi() {
+  $("layout").classList.toggle("noExplorer", !ui.explorer);
+  $("layout").classList.toggle("noView", ui.view === "off");
+  $("layout").classList.toggle("bigView", ui.view === "big");
+  $("work").classList.toggle("code", ui.code);
+  $("work").classList.toggle("cmd", ui.cmd);
+  $("codeToggle").setAttribute("aria-pressed", ui.code); $("cmdToggle").setAttribute("aria-pressed", ui.cmd);
+  $("viewBig").setAttribute("aria-pressed", ui.view === "big"); $("viewBig").title = ui.view === "big" ? "3D 화면 작게" : "3D 화면 크게";
+  $("viewShow").hidden = ui.view !== "off";
+  store.set("webrobot.ui", ui);
+  requestAnimationFrame(() => editor?.view?.requestMeasure());     // the editor measures itself again once shown
+}
+function setUi(change) { Object.assign(ui, change); applyUi(); }
+$("toggleExplorer").onclick = () => {
+  if (narrow()) $("layout").classList.toggle("showExplorer");       // small screens: the list opens over the page
+  else setUi({ explorer: !ui.explorer });
+};
+$("codeToggle").onclick = () => setUi({ code: !ui.code });
+$("cmdToggle").onclick = () => { setUi({ cmd: !ui.cmd }); if (ui.cmd) $("line").focus(); };
+$("viewBig").onclick = () => setUi({ view: ui.view === "big" ? "small" : "big" });
+$("viewHide").onclick = () => setUi({ view: "off" });
+$("viewShow").onclick = () => setUi({ view: "small" });
+document.addEventListener("click", (e) => { if (!e.target.closest("#more")) $("more").open = false; });   // the ⋯ menu closes on a click outside
+for (const el of $("more").querySelectorAll(".menu a, .menu button")) el.addEventListener("click", () => { $("more").open = false; });
+applyUi();
 
 // ---- workspace, explorer, tabs, editor ------------------------------------------------------------------------
 const ws = new Workspace(here("../guest/"));
@@ -245,7 +271,15 @@ function renderLessonCard() {
   $("resetFile").hidden = !ws.isLesson(p ?? "");
   $("resetFile").disabled = !ws.edited(p ?? "");
   $("lessonToggle").hidden = !l;
-  if (!l) { card.hidden = true; return; }
+  if (!l) {
+    // not a lesson: what the file is, and the two ways to change it (the editor, or an AI helper)
+    const name = (p ?? "").split("/")[1] ?? "", helper = ws.isLesson(p ?? "") && HELPERS[name];
+    card.hidden = !p;
+    card.innerHTML = `<h3>${helper ? `${esc(helper)} <span class="lv">${esc(name)}</span>` : `📄 ${esc(name)} <span class="lv">내 파일</span>`}</h3>` +
+      `<p>${helper ? "레슨들이 함께 쓰는 도우미 코드예요. 실행하는 파일이 아니라 다른 파일이 불러 써요." : `${ws.read(p ?? "")?.split("\n").length ?? 0}줄 · ▶ 실행으로 바로 돌려 보세요.`}</p>` +
+      `<p class="try">✏️ 고치기: 〈/〉 코드로 직접 고치거나, AI 도우미(Claude Code 등)에게 맡기세요 (? 도움말의 'AI로 코딩하기').</p>`;
+    return;
+  }
   card.hidden = !store.get("webrobot.showCard", true);
   const k = LESSONS.indexOf(l), level = k < 3 ? "기초" : k < 6 ? "응용" : "심화";
   const unavailable = l.needs === "lerobot" && rt.vm && !rt.hasLeRobot;
@@ -267,7 +301,9 @@ function openFile(p, { errorLine, reload } = {}) {
   editor?.open(p, ws.read(p));
   if (reload) editor?.reset(p, ws.read(p));      // the text changed outside the editor (the MCP link wrote it)
   renderTabs(); renderExplorer(); renderLessonCard(); updateSaved();
-  if (errorLine) editor?.gotoError(errorLine);
+  $("curFile").textContent = p;                 // the card below says what it is; here: which file runs
+  $("layout").classList.remove("showExplorer");
+  if (errorLine) { setUi({ code: true }); requestAnimationFrame(() => editor?.gotoError(errorLine)); }
 }
 function closeTab(p) {
   const i = ws.openTabs.indexOf(p);
@@ -378,7 +414,10 @@ async function runFile(path, { approved = false } = {}) {
   $("sbRun").style.color = ok ? "var(--ok)" : stopped ? "var(--dim)" : "var(--bad)";
   if (ok && l) { done.add(p); store.set("webrobot.done", [...done]); renderExplorer(); renderLessonCard(); }
   if (!ok && !stopped) {
-    if (errAt) { print(`\n↑ 오류 위치: ${errAt.path} ${errAt.line}번째 줄 (빨간 링크를 누르면 이동)\n`, "#ff7b72"); if (errAt.path === ws.active) editor?.gotoError(errAt.line); }
+    if (errAt) {
+      print(`\n↑ 오류 위치: ${errAt.path} ${errAt.line}번째 줄 (빨간 링크를 누르면 이동)\n`, "#ff7b72");
+      if (errAt.path === ws.active) { setUi({ code: true }); requestAnimationFrame(() => editor?.gotoError(errAt.line)); }   // the error opens the code at its line
+    }
   }
   return { ok, code, stopped, errAt };
 }

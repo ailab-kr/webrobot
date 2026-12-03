@@ -68,8 +68,48 @@
   header h1 span { color:var(--acc); }
   header a { color:var(--dim); font-size:12.5px; text-decoration:none; } header a:hover { color:var(--fg); }
 
-  /* main layout: sim | gutter | ide */
-  main { flex:1; min-height:0; display:grid; grid-template-columns: minmax(280px, var(--left)) 6px minmax(420px, 1fr); padding:8px; gap:0; }
+  header details#more { position:relative; }
+  header details#more summary { list-style:none; cursor:pointer; color:var(--dim); font-size:13px; padding:4px 9px; border:1px solid transparent; border-radius:6px; }
+  header details#more summary::-webkit-details-marker { display:none; }
+  header details#more summary:hover, header details#more[open] summary { color:var(--fg); border-color:var(--line); background:var(--panel); }
+  header .menu { position:absolute; right:0; top:calc(100% + 6px); z-index:20; display:flex; flex-direction:column; min-width:230px; padding:6px; background:var(--panel); border:1px solid var(--line); border-radius:8px; box-shadow:0 8px 24px #000a; }
+  header .menu a, header .menu button { display:block; text-align:left; padding:7px 10px; border:0; background:none; border-radius:5px; font-size:13.5px; color:var(--fg); }
+  header .menu a:hover, header .menu button:hover:not(:disabled) { background:#1f6feb33; }
+
+  /* main layout: programs | run (the main column) | robot. What a person does first is in the middle: pick, run,
+     see the result. The code, the command line, a big 3D view are one click away, not in the way. */
+  main { flex:1; min-height:0; display:grid; grid-template-columns: var(--explorer) minmax(360px, 1fr) var(--viewW, 340px); padding:8px; gap:8px; }
+  main.noExplorer { grid-template-columns: 0 minmax(360px, 1fr) var(--viewW, 340px); } main.noExplorer #explorer { display:none; }
+  main.noView { --viewW: 0px; } main.noView #simPanel { display:none; }
+  main.bigView { --viewW: 50%; }
+  main.noExplorer { column-gap:8px; }
+  #simPanel { align-self:start; max-height:100%; }
+  main.bigView #simPanel { align-self:stretch; }
+  #viewWrap { height:300px; flex:none; }
+  main.bigView #viewWrap { height:auto; flex:1; }
+  main:not(.bigView) #tipInfo, main:not(.bigView) #viewHint { display:none; }     /* small view: the arm, not the numbers */
+  header #source { max-width:300px; }
+  #work { display:flex; flex-direction:column; }
+  #runBar { display:flex; gap:6px; align-items:center; padding:8px 10px; border-bottom:1px solid var(--line2); white-space:nowrap; container-type:inline-size; }
+  #runBar #runFile { font-size:15px; padding:6px 18px; }
+  #curFile { color:var(--dim); font:12.5px ui-monospace, Consolas, monospace; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+  #runBar button.icon[aria-pressed="true"] { color:var(--fg); border-color:var(--acc); background:#1f6feb22; }
+  @container (max-width: 520px) { #runBar .lbl { display:none; } }
+  #codeArea { display:none; flex-direction:column; flex:1; min-height:120px; border-bottom:1px solid var(--line2); }
+  #work.code #codeArea { display:flex; }
+  #gutterY { display:none; height:6px; flex:none; }
+  #work.code #gutterY { display:block; }
+  #termPanel { flex:1; min-height:90px; }
+  #work.code #termPanel { flex:none; height:var(--term); }
+  #cmd { display:none !important; } #work.cmd #cmd { display:flex !important; }
+  #welcome { padding:14px 18px; border-bottom:1px solid var(--line2); background:linear-gradient(180deg, #0d2d5e55, transparent); }
+  #welcome[hidden] { display:none; }
+  #welcome h2 { margin:0 0 4px; font-size:18px; }
+  #welcome p { margin:2px 0 8px; color:#c9d1d9; font-size:13.5px; }
+  #welcome ol { margin:0 0 10px; padding-left:20px; color:#c9d1d9; font-size:13px; }
+  #welcome ol li { margin:2px 0; }
+  #welcome button.primary { font-size:14.5px; padding:7px 18px; }
+  #welcome .small { font-size:12px; color:var(--dim); margin-top:8px; }
   .panel { background:var(--panel); border:1px solid var(--line); border-radius:8px; overflow:hidden; display:flex; flex-direction:column; min-height:0; min-width:0; }
   .phead { display:flex; gap:8px; align-items:center; padding:6px 10px; border-bottom:1px solid var(--line2); font-size:12.5px; color:var(--dim); font-weight:600; min-height:34px; }
   .gutter { position:relative; cursor:col-resize; }
@@ -79,7 +119,7 @@
   body.dragging { user-select:none; } body.dragging iframe, body.dragging canvas { pointer-events:none; }
 
   /* simulation panel */
-  #viewWrap { position:relative; flex:1; min-height:200px; background:var(--panel2); }
+  #viewWrap { position:relative; min-height:180px; background:var(--panel2); }
   #view { position:absolute; inset:0; }
   #view canvas { display:block; }
   #viewTools { position:absolute; top:8px; right:8px; display:flex; gap:4px; }
@@ -93,15 +133,6 @@
   #viewBanner .t:empty, #viewBanner .s:empty { display:none; }
   #viewHint { position:absolute; left:10px; bottom:6px; font-size:11.5px; color:var(--dim); pointer-events:none; text-shadow:0 1px 2px #000; }
   #viewFail { position:absolute; inset:0; display:none; align-items:center; justify-content:center; color:var(--dim); text-align:center; padding:20px; }
-  #welcome { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:radial-gradient(ellipse at center, #0b0f14d8 0%, #0b0f14f0 70%); padding:18px; }
-  #welcome[hidden] { display:none; }
-  #welcome .card { max-width:420px; text-align:center; }
-  #welcome h2 { margin:0 0 6px; font-size:20px; }
-  #welcome p { margin:4px 0 12px; color:#c9d1d9; font-size:13.5px; }
-  #welcome ol { text-align:left; margin:0 auto 14px; padding-left:22px; color:#c9d1d9; font-size:13px; max-width:340px; }
-  #welcome ol li { margin:3px 0; }
-  #welcome button.primary { font-size:15px; padding:9px 22px; }
-  #welcome .small { font-size:12px; color:var(--dim); margin-top:10px; }
   details#jointsBox { border-top:1px solid var(--line2); padding:4px 10px 6px; }
   details#jointsBox summary { cursor:pointer; font-size:12.5px; color:var(--dim); font-weight:600; padding:3px 0; }
   #joints { width:100%; border-collapse:collapse; font:12px ui-monospace, Consolas, monospace; }
@@ -112,11 +143,8 @@
   #joints input[type=range]:disabled { opacity:.35; }
   #jointNote { font-size:11.5px; color:var(--dim); margin-top:3px; }
 
-  /* IDE */
-  #ide { display:grid; grid-template-rows: minmax(160px, 1fr) 6px minmax(90px, var(--term)); min-width:0; min-height:0; }
-  #ideTop { display:grid; grid-template-columns: var(--explorer) 1fr; min-height:0; }
-  #ide.noExplorer #ideTop { grid-template-columns: 0 1fr; } #ide.noExplorer #explorer { display:none; }
-  #explorer { border-right:1px solid var(--line2); display:flex; flex-direction:column; min-height:0; background:#0f141a; }
+  /* programs, code */
+  #explorer { display:flex; flex-direction:column; min-height:0; background:#0f141a; }
   #explorer .phead button { font-size:12px; }
   #files { overflow:auto; flex:1; padding:4px 0 8px; font-size:13px; }
   .group { display:flex; align-items:center; gap:6px; padding:6px 10px 2px; color:var(--dim); font-size:11.5px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; }
@@ -130,18 +158,15 @@
   .file .acts { display:none; gap:0; } .file:hover .acts, .file.active .acts { display:flex; }
   .file .acts button { padding:0 4px; font-size:12px; border:none; background:none; color:var(--dim); } .file .acts button:hover { color:var(--fg); }
   .file.done .n::after { content:"✓"; color:var(--ok); font-size:10px; margin-left:1px; }
-  #editorArea { display:flex; flex-direction:column; min-width:0; min-height:0; container-type:inline-size; }
-  @container (max-width: 720px) { #toolbar .hint { display:none; } }
-  @container (max-width: 480px) { #toolbar .lbl { display:none; } }
   #tabs { display:flex; gap:0; overflow-x:auto; border-bottom:1px solid var(--line2); background:#0f141a; min-height:33px; scrollbar-width:thin; }
   .tab { display:flex; align-items:center; gap:6px; padding:6px 8px 6px 12px; font-size:12.5px; color:var(--dim); border-right:1px solid var(--line2); cursor:pointer; white-space:nowrap; border-top:2px solid transparent; }
   .tab.active { color:var(--fg); background:#010409; border-top-color:var(--acc); }
   .tab .x { padding:0 4px; border:none; background:none; color:var(--dim); border-radius:4px; font-size:13px; line-height:1; }
   .tab .x:hover { background:#30363d; color:var(--fg); }
   .tab .dot { width:7px; height:7px; border-radius:50%; background:var(--warn); }
-  #toolbar { display:flex; gap:6px; align-items:center; padding:6px 8px; border-bottom:1px solid var(--line2); white-space:nowrap; overflow:hidden; }
+  #toolbar { display:flex; gap:6px; align-items:center; padding:4px 8px; border-bottom:1px solid var(--line2); white-space:nowrap; overflow:hidden; }
   #toolbar .hint { color:var(--dim); font-size:12px; }
-  #lessonCard { border-bottom:1px solid var(--line2); padding:8px 12px; background:var(--panel2); font-size:13px; max-height:40%; overflow:auto; }
+  #lessonCard { border-bottom:1px solid var(--line2); padding:10px 14px; font-size:13.5px; max-height:45%; overflow:auto; flex:none; }
   #lessonCard[hidden] { display:none; }
   #lessonCard h3 { margin:0 0 2px; font-size:15px; display:flex; gap:8px; align-items:center; }
   #lessonCard h3 .lv { font-size:11px; font-weight:600; color:var(--dim); border:1px solid var(--line); border-radius:9px; padding:0 7px; }
@@ -193,7 +218,7 @@
   footer .led.ok { background:var(--ok); } footer .led.warn { background:var(--warn); } footer .led.bad { background:var(--bad); }
 
   /* dialogs */
-  dialog { background:var(--panel); color:var(--fg); border:1px solid var(--line); border-radius:10px; padding:16px 18px; max-width:460px; }
+  dialog { background:var(--panel); color:var(--fg); border:1px solid var(--line); border-radius:10px; padding:16px 18px; max-width:520px; max-height:88vh; overflow:auto; }
   dialog::backdrop { background:#0008; }
   dialog h3 { margin:0 0 10px; }
   dialog table { border-collapse:collapse; font-size:13px; width:100%; }
@@ -207,11 +232,11 @@
   @media (prefers-reduced-motion: reduce) { #pbar i.active, #steps li.active .mark { animation:none; } }
   @media (max-width: 1000px) {
     body { overflow:auto; }
-    main { grid-template-columns:1fr; grid-template-rows:auto; }
-    #gutterX { display:none; }
-    #simPanel { height:46vh; }
-    #ide { height:90vh; }
-    #ideTop { grid-template-columns: 0 1fr; } #explorer { display:none; }
+    main, main.noExplorer, main.bigView { grid-template-columns:1fr; grid-template-rows:auto; }
+    #simPanel { order:-1; align-self:stretch; } #viewWrap { height:36vh; }
+    #work { height:80vh; }
+    #explorer { max-height:40vh; }
+    main:not(.showExplorer) #explorer { display:none; }
   }
   /* a phone: this IDE is made for a PC; point students to the pages made for small screens */
   #phoneNote { display:none; }
@@ -227,7 +252,7 @@
 <header>
   <h1><a href="./" title="WebRobot 소개" style="color:inherit;text-decoration:none;font-size:inherit">Web<span>Robot</span></a></h1>
   <select id="source" title="로봇 연결 방식" aria-label="로봇 연결 방식">
-    <option value="sim">시뮬레이터 SO-101 (로봇 없음)</option>
+    <option value="sim">시뮬레이터 (로봇 없음)</option>
     <option value="serial">실제 SO-101 · 팔 하나 (USB)</option>
     <option value="serial2">실제 SO-101 · 리더 + 팔로워 두 팔 (USB 2개)</option>
     <option value="device">기타 USB 시리얼 장치 (아두이노·ESP32·드론 FC 등)</option>
@@ -236,85 +261,71 @@
     <option>9600</option><option>57600</option><option selected>115200</option><option>230400</option><option>460800</option><option>921600</option><option>1000000</option>
   </select>
   <button id="boot" class="primary">▶ 시작하기</button>
-  <button id="learnBtn" title="녹화한 시범(레슨 14)을 교실 GPU 서버에서 학습시키기">🧠 GPU 학습</button>
-  <button id="leaderBtn" hidden title="두 번째 팔(사람이 손으로 움직이는 리더 팔)을 /dev/ttyACM1 로 연결">🦾 리더 팔 연결</button>
   <span id="state" class="badge">대기</span>
+  <button id="leaderBtn" hidden title="두 번째 팔(사람이 손으로 움직이는 리더 팔)을 /dev/ttyACM1 로 연결">🦾 리더 팔 연결</button>
   <span class="sp"></span>
-  <a href="learn.html" target="_blank" rel="noopener" title="초·중·고 학생용 로봇 탐험 가이드">🎒 학습 가이드</a>
-  <a href="kids.html" title="초·중·고 학생용 화면">🤖 학생용</a>
-  <a href="lab.html" title="Genesis World 물리 시뮬레이션에서 같은 코드 실행">⚡ 물리 실험실</a>
   <button id="helpBtn" class="icon" title="단축키와 도움말">? 도움말</button>
-  <a href="https://github.com/ailab-kr/webrobot" target="_blank" rel="noopener">GitHub ↗</a>
+  <details id="more">
+    <summary title="다른 기능과 페이지">⋯ 더보기</summary>
+    <div class="menu" role="menu">
+      <button id="learnBtn" title="녹화한 시범(레슨 14)을 교실 GPU 서버에서 학습시키기">🧠 GPU 학습 (레슨 14 시범)</button>
+      <a href="learn.html" target="_blank" rel="noopener">🎒 학생 학습 가이드</a>
+      <a href="kids.html">🤖 학생용 교실</a>
+      <a href="lab.html">⚡ 물리 실험실 (Genesis)</a>
+      <a href="pro.html">🏭 로봇 공정 실무 과정</a>
+      <a href="https://github.com/ailab-kr/webrobot" target="_blank" rel="noopener">GitHub ↗</a>
+    </div>
+  </details>
 </header>
 
 <main id="layout">
-  <section class="panel" id="simPanel" aria-label="3D 시뮬레이션">
-    <div class="phead">SO-101 · 3D <span class="sp"></span><span id="source3d" class="badge">시뮬레이터</span></div>
-    <div id="viewWrap">
-      <div id="view"></div>
-      <div id="tipInfo">끝점 —</div>
-      <div id="viewBanner" hidden></div>
-      <div id="viewTools">
-        <button id="clearTrail" title="끝점 궤적 지우기">궤적 지우기</button>
-        <button id="resetScene" title="상자를 처음 자리로">⟲ 상자</button>
-        <button id="resetCam" title="시점 초기화">⌖ 시점</button>
-      </div>
-      <div id="viewHint">드래그: 회전 · 휠: 확대 · 우클릭 드래그: 이동</div>
-      <div id="viewFail">이 브라우저에서 3D(WebGL)를 쓸 수 없습니다. 아래 표로 관절 값을 확인하세요.</div>
-      <div id="welcome">
-        <div class="card">
-          <h2>브라우저 안의 리눅스로 로봇 움직이기</h2>
-          <p>설치 없이, 이 탭 안에서 진짜 Linux와 Python이 돌아가며 로봇팔을 제어합니다.</p>
-          <ol>
-            <li><b>시작하기</b>: Linux를 켜고 로봇(또는 시뮬레이터)을 연결합니다 (몇 초)</li>
-            <li>오른쪽 <b>탐색기</b>에서 레슨을 고르고 설명을 읽습니다</li>
-            <li><b>▶ 실행</b>(F5)을 누르고 3D 화면에서 결과를 봅니다</li>
-            <li>코드를 고쳐 다시 실행하거나 <b>내 파일</b>을 만들어 보세요</li>
-          </ol>
-          <button id="welcomeStart" class="primary">▶ 시뮬레이터로 시작하기</button>
-          <div class="small">실제 SO-101은 위쪽에서 "실제 SO-101"(팔 하나 또는 리더 + 팔로워)을 고른 뒤 시작하세요 (Chrome·Edge). 처음이면 11 진단 → 13 보정 순서로. 자세한 순서: ? 도움말</div>
-        </div>
-      </div>
+  <aside class="panel" id="explorer" aria-label="프로그램 목록">
+    <div class="phead">프로그램 <span class="sp"></span>
+      <button class="icon" id="newFile" title="새 파일 (내 파일)">＋ 새 파일</button>
+      <button class="icon" id="uploadFile" title="내 PC의 .py 파일 올리기">⬆</button>
+      <input type="file" id="uploadInput" accept=".py,.txt,.json,.csv" multiple hidden>
     </div>
-    <details id="jointsBox" open>
-      <summary>관절 6개 · 토크가 꺼져 있으면 슬라이더로 직접 움직일 수 있습니다</summary>
-      <table id="joints"></table>
-      <div id="stats" style="font:11px ui-monospace,Consolas,monospace;color:var(--dim);margin-top:3px"></div>
-    </details>
-  </section>
+    <div id="files" role="tree"></div>
+  </aside>
 
-  <div class="gutter" id="gutterX" role="separator" aria-orientation="vertical" aria-label="패널 너비 조절 (←/→)" tabindex="0" title="드래그해서 너비 조절 · 두 번 클릭: 기본값"></div>
-
-  <section class="panel" id="ide" aria-label="코드 편집기와 터미널">
-    <div id="ideTop">
-      <aside id="explorer" aria-label="파일 탐색기">
-        <div class="phead">탐색기 <span class="sp"></span>
-          <button class="icon" id="newFile" title="새 파일 (내 파일)">＋ 새 파일</button>
-          <button class="icon" id="uploadFile" title="내 PC의 .py 파일 올리기">⬆</button>
-          <input type="file" id="uploadInput" accept=".py,.txt,.json,.csv" multiple hidden>
-        </div>
-        <div id="files" role="tree"></div>
-      </aside>
-      <div id="editorArea">
-        <div id="tabs" role="tablist"></div>
-        <div id="toolbar">
-          <button id="toggleExplorer" class="icon" title="탐색기 보이기/숨기기">☰</button>
-          <button id="runFile" class="go" title="실행 (F5 / Ctrl+Enter)">▶ 실행</button>
-          <button id="stopFile" class="stop" disabled title="정지 (Shift+F5)">■ 정지</button>
-          <span class="hint"><kbd>F5</kbd> 실행 <kbd>Shift</kbd>+<kbd>F5</kbd> 정지</span>
-          <span class="sp"></span>
-          <button id="lessonToggle" class="icon" title="레슨 안내 보이기/숨기기">ⓘ<span class="lbl"> 안내</span></button>
-          <button id="resetFile" class="icon" title="원래 코드로 되돌리기">↺<span class="lbl"> 원래대로</span></button>
-          <button id="downloadFile" class="icon" title="이 파일을 내 PC로 내려받기">⬇<span class="lbl"> 내려받기</span></button>
-        </div>
-        <div id="lessonCard"></div>
-        <div id="editor"></div>
-      </div>
+  <section class="panel" id="work" aria-label="실행">
+    <div id="welcome">
+      <h2>로봇팔 프로그램을 골라 실행해 보세요</h2>
+      <p>설치 없이 이 탭 안의 리눅스와 파이썬이 로봇팔(또는 3D 시뮬레이터)을 움직입니다.</p>
+      <ol>
+        <li>왼쪽 <b>프로그램</b>에서 레슨을 고릅니다</li>
+        <li><b>▶ 실행</b>을 누르면 리눅스를 켜고 로봇을 연결한 뒤 실행합니다 (처음 몇 초)</li>
+        <li>오른쪽 3D와 아래 <b>실행 결과</b>를 봅니다. 코드는 <b>〈/〉 코드</b>로 열어 보세요</li>
+      </ol>
+      <button id="welcomeStart" class="primary">▶ 시뮬레이터로 시작하기</button>
+      <div class="small">실제 SO-101: 위쪽에서 "실제 SO-101"을 고르고 시작하세요 (Chrome·Edge). 처음이면 11 진단 → 13 보정. 코드는 AI 도우미(Claude Code 등)에게 맡겨도 돼요: ? 도움말</div>
     </div>
-    <div class="gutter h" id="gutterY" role="separator" aria-orientation="horizontal" aria-label="터미널 높이 조절 (↑/↓)" tabindex="0" title="드래그해서 높이 조절 · 두 번 클릭: 기본값"></div>
+    <div id="runBar">
+      <button id="toggleExplorer" class="icon" title="프로그램 목록 보이기/숨기기">☰</button>
+      <button id="runFile" class="go" title="실행 (F5 / Ctrl+Enter)">▶ 실행</button>
+      <button id="stopFile" class="stop" disabled title="정지 (Shift+F5)">■ 정지</button>
+      <span id="curFile"></span>
+      <span class="sp"></span>
+      <button id="viewShow" class="icon" hidden title="3D 화면 다시 보기">🤖<span class="lbl"> 3D</span></button>
+      <button id="lessonToggle" class="icon" title="레슨 설명 접기/펴기">ⓘ<span class="lbl"> 설명</span></button>
+      <button id="codeToggle" class="icon" aria-pressed="false" title="코드 편집기 열기/닫기">〈/〉<span class="lbl"> 코드</span></button>
+    </div>
+    <div id="lessonCard"></div>
+    <div id="codeArea">
+      <div id="tabs" role="tablist"></div>
+      <div id="toolbar">
+        <span class="hint"><kbd>F5</kbd> 실행 <kbd>Shift</kbd>+<kbd>F5</kbd> 정지</span>
+        <span class="sp"></span>
+        <button id="resetFile" class="icon" title="원래 코드로 되돌리기">↺<span class="lbl"> 원래대로</span></button>
+        <button id="downloadFile" class="icon" title="이 파일을 내 PC로 내려받기">⬇<span class="lbl"> 내려받기</span></button>
+      </div>
+      <div id="editor"></div>
+    </div>
+    <div class="gutter h" id="gutterY" role="separator" aria-orientation="horizontal" aria-label="코드와 실행 결과의 높이 조절 (↑/↓)" tabindex="0" title="드래그해서 높이 조절 · 두 번 클릭: 기본값"></div>
     <div id="termPanel">
-      <div class="phead">터미널 · Debian 13 (브라우저 탭 안의 Linux) <span class="sp"></span>
-        <button class="icon" id="clearTerm" title="터미널 지우기">지우기</button>
+      <div class="phead">실행 결과 <span class="sp"></span>
+        <button class="icon" id="cmdToggle" aria-pressed="false" title="리눅스 명령 입력줄 열기/닫기">$<span class="lbl"> 명령 입력</span></button>
+        <button class="icon" id="clearTerm" title="실행 결과 지우기">지우기</button>
       </div>
       <div id="progress" hidden aria-live="polite">
         <div id="phead"><span id="ptitle">준비 중</span><span id="ptotal"></span></div>
@@ -326,6 +337,30 @@
       <pre id="term" aria-live="polite"></pre>
       <form id="cmd"><span class="ps">$</span><input id="line" placeholder="리눅스 명령 (예: ls ~/ws/my  ·  ↑↓ 이전 명령)" autocomplete="off" spellcheck="false" disabled><button disabled>실행</button></form>
     </div>
+  </section>
+
+  <section class="panel" id="simPanel" aria-label="3D 로봇팔">
+    <div class="phead">로봇팔 <span id="source3d" class="badge">시뮬레이터</span><span class="sp"></span>
+      <button class="icon" id="viewBig" aria-pressed="false" title="3D 화면 크게/작게">⤢</button>
+      <button class="icon" id="viewHide" title="3D 화면 접기">✕</button>
+    </div>
+    <div id="viewWrap">
+      <div id="view"></div>
+      <div id="tipInfo">끝점 —</div>
+      <div id="viewBanner" hidden></div>
+      <div id="viewTools">
+        <button id="clearTrail" title="끝점 궤적 지우기">궤적</button>
+        <button id="resetScene" title="상자를 처음 자리로">⟲ 상자</button>
+        <button id="resetCam" title="시점 초기화">⌖ 시점</button>
+      </div>
+      <div id="viewHint">드래그: 회전 · 휠: 확대</div>
+      <div id="viewFail">이 브라우저에서 3D(WebGL)를 쓸 수 없습니다. 아래 표로 관절 값을 확인하세요.</div>
+    </div>
+    <details id="jointsBox">
+      <summary>관절 6개 <small>(토크가 꺼져 있으면 슬라이더로 움직일 수 있어요)</small></summary>
+      <table id="joints"></table>
+      <div id="stats" style="font:11px ui-monospace,Consolas,monospace;color:var(--dim);margin-top:3px"></div>
+    </details>
   </section>
 </main>
 
@@ -378,7 +413,13 @@
     <li>그다음 레슨 2~7, 9와 <b>12 리더 팔로 조종하기</b>. 실제 팔은 절반 속도로 움직이고, 끝나면 처음 자세로 돌아가 힘을 끕니다.</li>
     <li>문제가 생기면 <b>11 로봇 진단</b>의 결과와 아래 상태 줄(serial errors)을 복사해 보내 주세요. USB가 빠졌다 다시 꽂히면 저절로 이어집니다.</li>
   </ol>
-  <p style="font-size:13px;color:#c9d1d9">코드는 이 브라우저에 자동 저장됩니다. 실행하면 리눅스의 <code>~/ws</code> 폴더로 복사되어 돌아갑니다. 오류가 나면 터미널의 빨간 줄 번호를 눌러 그 줄로 갈 수 있습니다.</p>
+  <h3 style="margin-top:14px">AI로 코딩하기</h3>
+  <ol style="font-size:13px;color:#c9d1d9;padding-left:20px;margin:6px 0">
+    <li><b>Claude Code</b>에 WebRobot MCP를 한 번 등록합니다: <code>claude mcp add -s user webrobot -- node …/webrobot/tools/webrobot-mcp.mjs</code></li>
+    <li>Claude에게 "WebRobot 링크 줘"라고 하고, 받은 주소(<code>#mcp=…</code>가 붙은 이 페이지)를 같은 PC의 크롬에서 엽니다.</li>
+    <li>오른쪽 아래에 <b>🤖 Claude Code 연결됨</b>이 뜨면, Claude가 파일을 쓰고 실행하고 결과를 읽습니다. 실제 팔에서는 실행마다 이 페이지에서 허용을 묻습니다.</li>
+  </ol>
+  <p style="font-size:13px;color:#c9d1d9">코드는 이 브라우저에 자동 저장됩니다. 실행하면 리눅스의 <code>~/ws</code> 폴더로 복사되어 돌아갑니다. 오류가 나면 코드가 열리고 그 줄이 표시됩니다.</p>
   <div class="row"><button onclick="this.closest('dialog').close()" class="primary">닫기</button></div>
 </dialog>
 
